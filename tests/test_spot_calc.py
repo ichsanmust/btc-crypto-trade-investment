@@ -64,7 +64,9 @@ def test_total_pnl_equals_cash_result_when_fully_sold():
     cash = (11_000_000 - 30_000) - (10_000_000 + 25_000)
     assert s.realized_pnl_idr == cash and s.total_pnl_idr == cash
     assert s.held_qty == 0 and s.cost_basis_idr == 0 and s.avg_buy_idr is None
-    assert s.floating_pnl_idr is None and s.total_pnl_pct is None
+    assert s.floating_pnl_idr is None
+    assert s.invested_idr == 10_025_000
+    assert s.total_pnl_pct == pytest.approx(cash / 10_025_000 * 100, abs=0.01)   # over all buys, not None
 
 
 def test_full_exit_resets_basis_before_next_buy():
@@ -118,3 +120,43 @@ def test_oversell_that_slips_through_counts_only_covered_part():
     s = summarize([buy(1, 0.01, 10_000_000), sell(2, 0.02, 24_000_000)], None, None)
     assert s.realized_pnl_idr == 2_000_000      # half of the proceeds against the 0.01 held
     assert s.held_qty == 0
+
+
+def test_total_pct_over_all_buys_after_partial_exit():
+    s = summarize([buy(1, 1, 1_000_000_000), sell(2, 0.99, 1_980_000_000)], 2_000_000_000, None)
+    assert s.realized_pnl_idr == pytest.approx(990_000_000)
+    assert s.floating_pnl_idr == pytest.approx(10_000_000)
+    assert s.total_pnl_pct == 100.0                 # not 10000% over the 0.01 BTC basis still held
+    assert s.floating_pnl_pct == 100.0
+
+
+def test_one_step_residual_keeps_a_clean_average():
+    s = summarize([buy(1, Decimal("1"), 1_000_000_000), sell(2, Decimal("0.9999999999"), 2_000_000_000)],
+                  2_000_000_000, None)
+    assert s.held_qty == pytest.approx(1e-10)
+    assert s.avg_buy_idr == pytest.approx(1_000_000_000, abs=0.01)
+
+
+def test_float_noise_below_dust_resets():
+    s = summarize([buy(1, 0.1, 1), buy(2, 0.2, 2), sell(3, 0.3, 3)], 10, None)
+    assert s.held_qty == 0 and s.cost_basis_idr == 0 and s.avg_buy_idr is None
+
+
+def test_cycles_with_sell_fees_reset_to_zero():
+    rows = [buy(1, 0.01, 10_000_000, 10_000), sell(2, 0.01, 11_000_000, 11_000),
+            buy(3, 0.02, 20_000_000, 20_000), sell(4, 0.02, 19_000_000, 19_000)]
+    s = summarize(rows, 1_000_000_000, None)
+    assert s.held_qty == 0 and s.cost_basis_idr == 0
+    assert s.realized_pnl_idr == (11_000_000 - 11_000 - 10_010_000) + (19_000_000 - 19_000 - 20_020_000)
+    assert s.total_pnl_idr == s.realized_pnl_idr and s.invested_idr == 30_030_000
+
+
+def test_total_equals_shown_parts_to_the_cent():
+    s = summarize([buy(1, 0.003, 1_000_000.005), sell(2, 0.001, 400_000.004)], 333_333_333.33, None)
+    assert s.total_pnl_idr == round(s.floating_pnl_idr + s.realized_pnl_idr, 2)
+
+
+def test_side_is_trimmed_and_unknown_side_rejected():
+    check_ledger([T(" buy ", 1, 1, 1), T("sell", 2, 1, 1)])
+    with pytest.raises(ValueError, match="tidak dikenal"):
+        summarize([T("HOLD", 1, 1, 1)], None, None)
