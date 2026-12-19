@@ -1,6 +1,6 @@
 // Spot: catatan BTC spot Indodax (manual). Harga rata-rata beli, PNL, chart dengan penanda beli/jual,
 // simulasi DCA dan riwayat transaksi. Info saja: aplikasi ini tidak pernah memasang order.
-import { api, connectWs, el, fmtNum, initShell, PALETTE } from "/static/shell.js";
+import { api, connectWs, el, fmtNum, fmtWib, initShell, PALETTE } from "/static/shell.js";
 
 const C = PALETTE;
 const WIB = 7 * 3600;
@@ -277,11 +277,14 @@ chart.subscribeCrosshairMove(schedule);
 new ResizeObserver(schedule).observe($("chart"));
 
 // ---- data loading ------------------------------------------------------------------------------
+const nowWib = () => `${fmtWib(Math.floor(Date.now() / 1000), false, true)} WIB`;
+
 function setLiveNote(r) {
-  // Same wording as the Cycle page legend.
+  // Same wording as the Cycle page legend, plus the time of the last successful refresh: Indodax's BTC/IDR
+  // last price can sit still for 10-40 s (thin market, 30 s CDN cache), so the clock shows the page is alive.
   const p = r && r.live_price;
-  $("live-note").textContent = r == null ? "live terputus, menampilkan data terakhir"
-    : p ? `live · ${st.quote === "USDT" ? `${fmtNum(p, 2)} USDT` : rp(p)} · diperbarui tiap ${LIVE_MS / 1000} detik` : "";
+  $("live-note").textContent = r == null ? `live terputus, menampilkan data terakhir (cek ${nowWib()})`
+    : p ? `live · ${st.quote === "USDT" ? `${fmtNum(p, 2)} USDT` : rp(p)} · tiap ${LIVE_MS / 1000} detik · diperbarui ${nowWib()}` : "";
 }
 
 async function loadChart(keep) {
@@ -309,6 +312,7 @@ async function loadChart(keep) {
 async function loadSummary() {
   try {
     st.summary = await api("/api/spot/summary");
+    $("kpi-note").textContent = `Indodax · BTC/IDR · diperbarui ${nowWib()}`;
     renderKpis();
     renderMeta();
     renderDca();

@@ -28,6 +28,7 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-19
 
 ### Fitur
+- `(commit ini)` Halaman Spot menampilkan jam pembaruan terakhir (WIB, sampai detik) di legenda chart dan di judul kartu ringkasan, supaya terlihat halaman tetap diperbarui walau harga BTC/IDR Indodax sedang diam (pasar sepi, cache Cloudflare Indodax 30 detik). Deploy: belum
 - `6ebe197` Chart Spot diperbarui tiap 10 detik seperti Cycle (sebelumnya 20 detik; cache Indodax di server 5 detik), dengan info di legenda seperti Cycle: "live · harga · diperbarui tiap 10 detik", atau "live terputus, menampilkan data terakhir" bila gagal. Deploy: lokal sejak 2026-12-19
 - `abbdb62` Aplikasi hanya memakai MySQL: opsi SQLite dihapus, `DATABASE_URL` wajib diisi dengan URL `mysql+pymysql://`; tanpa itu aplikasi, CLI, dan migrasi berhenti dengan pesan contoh URL (nilai URL tidak ditampilkan). Test tetap memakai SQLite in-memory. Deploy: lokal sejak 2026-12-19
 - `b626fb3` Halaman Spot: tombol Hapus di riwayat berwarna merah, popup konfirmasi hapus dirapikan (ringkasan transaksi, daftar detail, peringatan, tombol Batal/Ya hapus sama lebar, fokus awal di Batal), dan tabel riwayat muat di kartu (waktu dua baris). Deploy: lokal sejak 2026-12-19
