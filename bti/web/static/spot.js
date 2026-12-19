@@ -8,7 +8,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const STEP = { "1": 60, "15": 900, "30": 1800, "60": 3600, "240": 14400, "1D": 86400, "3D": 259200, "1W": 604800 };
 const KEY = { tf: "btcti.spot.tf", mode: "btcti.spot.mode", quote: "btcti.spot.quote", per: "btcti.spot.per" };
-const LIVE_MS = 20000;
+const LIVE_MS = 10000;   // same cadence as the Cycle page
 const VISIBLE_BARS = 150;
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +16,7 @@ const stored = (k, ok, d) => { const v = localStorage.getItem(KEY[k]); return ok
 const st = {
   tf: stored("tf", Object.keys(STEP), "1D"), mode: stored("mode", ["candle", "line"], "candle"),
   quote: stored("quote", ["IDR", "USDT"], "IDR"), per: Number(stored("per", ["10", "25", "50"], "10")),
-  side: "", page: 1, summary: null, chart: null, txs: [], token: 0, series: null, avgLine: null,
+  side: "", page: 1, summary: null, chart: null, txs: [], token: 0, series: null, avgLine: null, simLine: null, simAvg: null,
   groups: [], pinned: null, dcaPrice: false,
 };
 
@@ -120,6 +120,7 @@ function priceFmt() {
 function buildSeries() {
   if (st.series) chart.removeSeries(st.series);
   st.avgLine = null;
+  st.simLine = null;
   const pf = { type: "price", ...priceFmt() };
   st.series = st.mode === "line"
     ? chart.addLineSeries({ color: C.accent, lineWidth: 2, priceFormat: pf })
@@ -148,6 +149,7 @@ function renderChart(keep) {
     st.avgLine = st.series.createPriceLine({ price: c.avg_buy_price, color: C.action, lineWidth: 1,
       lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true, title: "Avg buy" });
   }
+  drawSimLine();
   if (range) chart.timeScale().setVisibleLogicalRange(range);
   else if (cs.length) {
     const n = cs.length;
@@ -275,6 +277,13 @@ chart.subscribeCrosshairMove(schedule);
 new ResizeObserver(schedule).observe($("chart"));
 
 // ---- data loading ------------------------------------------------------------------------------
+function setLiveNote(r) {
+  // Same wording as the Cycle page legend.
+  const p = r && r.live_price;
+  $("live-note").textContent = r == null ? "live terputus, menampilkan data terakhir"
+    : p ? `live · ${st.quote === "USDT" ? `${fmtNum(p, 2)} USDT` : rp(p)} · diperbarui tiap ${LIVE_MS / 1000} detik` : "";
+}
+
 async function loadChart(keep) {
   const token = ++st.token;
   if (!keep) setLoader("Memuat chart…", true);
@@ -282,6 +291,7 @@ async function loadChart(keep) {
     const r = await api(`/api/spot/chart?tf=${encodeURIComponent(st.tf)}&quote=${st.quote}`);
     if (token !== st.token) return;
     st.chart = r;
+    setLiveNote(r);
     if (r.candles.length) { setLoader(null); renderChart(keep); }
     else {
       if (st.series) st.series.setData([]);
@@ -290,7 +300,9 @@ async function loadChart(keep) {
       setLoader("Data candle Indodax belum tersedia. Coba lagi sebentar.", false);
     }
   } catch (e) {
-    if (token === st.token && !keep) setLoader(`Gagal memuat chart: ${e.message || e}`, false);
+    if (token !== st.token) return;
+    if (st.chart) setLiveNote(null);
+    if (!keep) setLoader(`Gagal memuat chart: ${e.message || e}`, false);
   }
 }
 
@@ -321,6 +333,25 @@ function reloadAll() {
 }
 
 // ---- DCA simulation ------------------------------------------------------------------------------
+function drawSimLine() {
+  // Simulated avg buy (IDR, from renderDca) as a dotted line on the chart, in the chart's quote.
+  if (st.simLine && st.series) st.series.removePriceLine(st.simLine);
+  st.simLine = null;
+  const rate = st.chart && st.chart.usdt_idr;
+  const p = st.simAvg == null ? null : st.quote === "USDT" ? (rate ? st.simAvg / rate : null) : st.simAvg;
+  if (p && st.series) {
+    st.simLine = st.series.createPriceLine({ price: p, color: C.accent, lineWidth: 1,
+      lineStyle: LWC.LineStyle.Dotted, axisLabelVisible: true, title: "Avg simulasi" });
+  }
+  $("leg-sim").hidden = !st.simLine;
+}
+
+function setSimAvg(v) {
+  if (v === st.simAvg) return;
+  st.simAvg = v;
+  drawSimLine();
+}
+
 function renderDca() {
   const s = st.summary;
   if (!s) return;
@@ -332,12 +363,14 @@ function renderDca() {
   if (!(nominal > 0 && price > 0)) {
     out.replaceChildren(cell("Avg buy sekarang", rp(s.avg_buy_idr), `${btc(s.held_qty)} BTC dipegang`),
       el("div", { class: "spot-dca-hint", text: "Isi nominal dan harga untuk melihat avg buy baru." }));
+    setSimAvg(null);
     return;
   }
   const addQty = nominal / price;
   const total = s.held_qty + addQty;
   const avg = (s.cost_basis_idr + nominal) / total;
   const chg = s.avg_buy_idr ? (avg / s.avg_buy_idr - 1) * 100 : null;
+  setSimAvg(avg);
   out.replaceChildren(
     cell("Avg buy baru", rp(avg), s.avg_buy_idr ? `sebelumnya ${rp(s.avg_buy_idr)}` : "belum ada posisi"),
     cell("BTC total setelah beli", btc(total), `+${btc(addQty)} BTC`),
@@ -357,6 +390,12 @@ function sideBadge(side) {
   return el("span", { class: `spot-side ${side === "BUY" ? "buy" : "sell"}`, text: side });
 }
 
+function whenCell(ts) {
+  // "19 Des 2026" over "08:51 WIB": two short lines keep the table inside the card
+  const s = fmtDT(ts), cut = s.lastIndexOf(" ");
+  return [el("span", { class: "num", text: s.slice(0, cut) }), el("span", { class: "num spot-when-t", text: `${s.slice(cut + 1)} WIB` })];
+}
+
 function renderTable() {
   const rows = st.txs;
   const pages = Math.max(1, Math.ceil(rows.length / st.per));
@@ -370,7 +409,7 @@ function renderTable() {
   const slice = rows.slice((st.page - 1) * st.per, st.page * st.per);
   const th = (t, r) => el("th", { class: r ? "r" : "", text: t });
   const body = slice.map((tx) => el("tr", {},
-    el("td", { class: "num", "data-label": "Waktu", text: `${fmtDT(tx.executed_ts)} WIB` }),
+    el("td", { class: "spot-when", "data-label": "Waktu" }, ...whenCell(tx.executed_ts)),
     el("td", { "data-label": "Jenis" }, sideBadge(tx.side)),
     el("td", { class: "r num", "data-label": "Harga", text: rp(tx.price_idr) }),
     el("td", { class: "r num", "data-label": "BTC", text: btc(tx.quantity) }),
@@ -379,7 +418,7 @@ function renderTable() {
     el("td", { class: "spot-notes", "data-label": "Catatan", text: tx.notes || "" }),
     el("td", { class: "r spot-act" },
       el("button", { type: "button", class: "pill", text: "Edit", "aria-label": `Edit transaksi ${tx.id}`, onclick: (e) => openForm(tx, e.currentTarget) }),
-      el("button", { type: "button", class: "pill", text: "Hapus", "aria-label": `Hapus transaksi ${tx.id}`, onclick: (e) => openDelete(tx, e.currentTarget) }))));
+      el("button", { type: "button", class: "pill pill-danger", text: "Hapus", "aria-label": `Hapus transaksi ${tx.id}`, onclick: (e) => openDelete(tx, e.currentTarget) }))));
   $("table").replaceChildren(el("table", { class: "table-blocks spot-table" },
     el("thead", {}, el("tr", {}, th("Waktu (WIB)"), th("Jenis"), th("Harga", 1), th("Jumlah BTC", 1), th("Nominal", 1), th("Fee", 1), th("Catatan"), th("Aksi", 1))),
     el("tbody", {}, body)));
@@ -403,9 +442,9 @@ function closeModal() {
   if (opener && document.contains(opener)) opener.focus();
 }
 
-function openModal(title, content, opener) {
+function openModal(title, content, opener, opts = {}) {
   closeModal();
-  const box = el("div", { class: "spot-modal", role: "dialog", "aria-modal": "true", "aria-label": title },
+  const box = el("div", { class: `spot-modal ${opts.cls || ""}`.trim(), role: "dialog", "aria-modal": "true", "aria-label": title },
     el("div", { class: "section-head" }, el("h3", { text: title }),
       el("button", { type: "button", class: "pill", text: "Tutup", onclick: closeModal })),
     content);
@@ -414,7 +453,7 @@ function openModal(title, content, opener) {
   $("modal-root").append(backdrop);
   document.body.classList.add("modal-open");
   modal = { backdrop, box, opener };
-  const first = box.querySelector("input, select, button.btn");
+  const first = opts.focus || box.querySelector("input, select, button.btn");
   if (first) first.focus();
 }
 
@@ -509,26 +548,36 @@ function openForm(tx, opener) {
 
 function openDelete(tx, opener) {
   const err = el("p", { class: "error", role: "alert" });
-  const del = el("button", { type: "button", class: "btn danger", text: "Hapus" });
+  const cancel = el("button", { type: "button", class: "btn", text: "Batal", onclick: closeModal });
+  const del = el("button", { type: "button", class: "btn danger", text: "Ya, hapus" });
   del.addEventListener("click", async () => {
-    del.disabled = true;
+    del.disabled = cancel.disabled = true;
+    del.textContent = "Menghapus…";
     try {
       await api(`/api/spot/transactions/${tx.id}`, { method: "DELETE" });
       closeModal();
       reloadAll();
     } catch (e) {
       err.textContent = e.message || String(e);
-      del.disabled = false;
+      del.disabled = cancel.disabled = false;
+      del.textContent = "Ya, hapus";
     }
   });
-  const kv = (k, v) => [el("span", { class: "k", text: k }), el("span", { class: "v", text: v })];
-  openModal("Hapus transaksi?", el("div", { class: "sec-body" },
-    el("div", { class: "kv spot-del" }, ...kv("Jenis", tx.side), ...kv("Waktu", `${fmtDT(tx.executed_ts)} WIB`),
-      ...kv("Harga", rp(tx.price_idr)), ...kv("Jumlah", `${btc(tx.quantity)} BTC`), ...kv("Nominal", rp(tx.total_idr)),
-      ...kv("Fee", rp(tx.fee_idr))),
-    el("p", { class: "note", text: "Avg buy dan PNL dihitung ulang tanpa transaksi ini. Tidak bisa dibatalkan." }),
+  const row = (k, v) => el("div", { class: "spot-confirm-row" }, el("span", { class: "k", text: k }), el("span", { class: "v", text: v }));
+  const body = el("div", { class: "sec-body spot-confirm" },
+    el("div", { class: "spot-confirm-sum" },
+      sideBadge(tx.side),
+      el("div", { class: "spot-confirm-amt" },
+        el("strong", { class: "num", text: rp(tx.total_idr) }),
+        el("span", { class: "num", text: `${btc(tx.quantity)} BTC @ ${rp(tx.price_idr)}` }))),
+    el("div", { class: "spot-confirm-list" },
+      row("Waktu", `${fmtDT(tx.executed_ts)} WIB`),
+      row("Fee", rp(tx.fee_idr)),
+      tx.notes ? row("Catatan", tx.notes) : null),
+    el("p", { class: "spot-confirm-warn", text: "Avg buy, PNL, dan penanda di chart akan dihitung ulang tanpa transaksi ini. Penghapusan tidak bisa dibatalkan." }),
     err,
-    el("div", { class: "actions" }, del, el("button", { type: "button", class: "btn", text: "Batal", onclick: closeModal }))), opener);
+    el("div", { class: "spot-confirm-actions" }, cancel, del));
+  openModal("Hapus transaksi ini?", body, opener, { cls: "spot-modal-sm", focus: cancel });
 }
 
 // ---- controls and boot -------------------------------------------------------------------------------
@@ -548,6 +597,10 @@ function pick(group, attr, apply) {
   });
 }
 
+$("fit").addEventListener("click", () => {
+  chart.priceScale("right").applyOptions({ autoScale: true });
+  chart.timeScale().fitContent();
+});
 pick("tf", "tf", (v) => { if (v === st.tf) return; st.tf = v; localStorage.setItem(KEY.tf, v); st.pinned = null; hideTip(); loadChart(false); });
 pick("mode", "mode", (v) => {
   if (v === st.mode) return;

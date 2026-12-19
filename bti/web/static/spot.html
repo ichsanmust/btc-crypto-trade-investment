@@ -26,6 +26,7 @@
         <button type="button" class="pill" data-tf="1D">1D</button>
         <button type="button" class="pill" data-tf="3D">3D</button>
         <button type="button" class="pill" data-tf="1W">1W</button>
+        <button type="button" class="pill pill-fit" id="fit" title="Tampilkan semua candle yang dimuat dan skala harga otomatis">Auto fit</button>
       </div>
       <div class="spot-group" id="mode" role="group" aria-label="Tipe chart">
         <button type="button" class="pill" data-mode="candle">Candle</button>
@@ -49,7 +50,8 @@
       <span><span class="leg-dot dot-entry"></span> Beli (BUY)</span>
       <span><span class="leg-dot dot-manage"></span> Jual (SELL)</span>
       <span><span class="spot-dash"></span> Harga rata-rata beli</span>
-      <span class="legend-wib">Klik cincin untuk menyematkan detail · waktu WIB</span>
+      <span id="leg-sim" hidden><span class="spot-dash sim"></span> Avg simulasi DCA</span>
+      <span class="legend-wib">Klik cincin untuk menyematkan detail · waktu WIB · <span id="live-note"></span></span>
     </div>
   </section>
   <section class="section">

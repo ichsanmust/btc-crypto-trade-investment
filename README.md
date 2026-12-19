@@ -17,7 +17,7 @@ Turunan dari btc-ai-bot (paper trading), dengan bagian AI, trading engine, dan p
 
 ## Mulai cepat (lokal)
 
-Butuh Python 3.11+ dan MySQL 8 (atau pakai SQLite, lihat catatan di bawah).
+Butuh Python 3.11+ dan MySQL 8. Aplikasi hanya berjalan dengan MySQL.
 
 ```bash
 # 1. Virtualenv dan dependensi
@@ -42,7 +42,7 @@ Buka **http://127.0.0.1:8002**, login, lalu lihat halaman Cycle. Saat start pert
 
 Telegram tidak diisi di `.env`: isi token bot dan chat id di halaman **Setting**, lalu tekan **Tes koneksi**.
 
-Tanpa `.env`, aplikasi memakai SQLite `sqlite:///data/app.db` (untuk coba-coba). Untuk penggunaan biasa, pakai MySQL seperti di atas.
+`DATABASE_URL` di `.env` wajib diisi dengan URL MySQL (`mysql+pymysql://...`, contoh di `.env.example`). Tanpa itu, atau dengan URL database lain, aplikasi berhenti saat start dengan pesan yang menjelaskan isinya.
 
 ## Memindahkan transaksi Spot dari scanner
 

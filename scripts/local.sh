@@ -64,7 +64,7 @@ SQL
 
 cmd_install() {
   mkdir -p "$LOG_DIR" "$(dirname "$PLIST")"
-  chmod 700 "$ROOT/data"   # database SQLite dan log hanya bisa dibaca pemilik
+  chmod 700 "$ROOT/data"   # log hanya bisa dibaca pemilik
   cat > "$PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -28,6 +28,11 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-19
 
 ### Fitur
+- `6ebe197` Chart Spot diperbarui tiap 10 detik seperti Cycle (sebelumnya 20 detik; cache Indodax di server 5 detik), dengan info di legenda seperti Cycle: "live · harga · diperbarui tiap 10 detik", atau "live terputus, menampilkan data terakhir" bila gagal. Deploy: belum
+- `abbdb62` Aplikasi hanya memakai MySQL: opsi SQLite dihapus, `DATABASE_URL` wajib diisi dengan URL `mysql+pymysql://`; tanpa itu aplikasi, CLI, dan migrasi berhenti dengan pesan contoh URL (nilai URL tidak ditampilkan). Test tetap memakai SQLite in-memory. Deploy: belum
+- `b626fb3` Halaman Spot: tombol Hapus di riwayat berwarna merah, popup konfirmasi hapus dirapikan (ringkasan transaksi, daftar detail, peringatan, tombol Batal/Ya hapus sama lebar, fokus awal di Batal), dan tabel riwayat muat di kartu (waktu dua baris). Deploy: belum
+- `d733955` Tombol **Auto fit** di sebelah timeframe pada chart Cycle dan Spot (tampilkan semua candle yang dimuat dan skala harga otomatis). Di halaman Spot, simulasi DCA langsung menggambar garis titik-titik **Avg simulasi** di chart (IDR atau USDT) dan hilang saat Reset. Deploy: belum
+- `0d977db` Deretan tombol timeframe dan Auto fit di chart Cycle diberi jarak dari tepi kartu (sebelumnya menempel ke pojok); di HP bisa digeser ke samping. Deploy: belum
 - `5636b71..df79d4c` Halaman **Spot** (`/spot`) untuk BTC spot Indodax, disalin dari halaman `/spot` mexc-ai-setup-scanner (BTC saja, gaya aplikasi ini): avg buy, modal, floating/realized/total PNL, chart BTCIDR Indodax dengan garis avg buy dan tanda beli/jual, simulasi DCA, riwayat dengan edit/hapus, export CSV, tabel `spot_transactions` (migrasi `0003`), dan skrip `scripts/import_spot_from_scanner.py`. Dua koreksi dari kode scanner: total PNL tidak lagi mengurangi fee dua kali, dan jual melebihi saldo ditolak. Detail: [specs/2026-12-19-spot-indodax.md](superpowers/specs/2026-12-19-spot-indodax.md). Deploy: lokal sejak 2026-12-19
 - `a0ce997` Paket Python diganti nama dari `bot` ke `bti`: aplikasi kini dijalankan dengan `.venv/bin/python -m bti` dan user dibuat dengan `python -m bti.cli set-password`. Unit systemd, `scripts/local.sh`, panduan deploy, dan `CLAUDE.md` ikut diperbarui. Deploy: lokal sejak 2026-12-19
 

@@ -25,9 +25,3 @@ def test_column_types_double_and_bigint():
                 assert isinstance(c.type, BigInteger), f"{table.name}.{c.name}"
     src = open("migrations/versions/0001_initial.py").read()
     assert "sa.Float()" not in src and "created_ts', sa.BigInteger()" in src
-
-
-def test_relative_sqlite_folder_created(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    run_migrations("sqlite:///data/x.db")
-    assert (tmp_path / "data" / "x.db").is_file()

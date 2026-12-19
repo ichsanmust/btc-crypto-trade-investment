@@ -13,8 +13,8 @@ BASE = "https://indodax.com"
 TFS = {"1", "15", "30", "60", "240", "1D", "3D", "1W"}
 LOOKBACK_DAYS = {"1": 2, "15": 14, "30": 30, "60": 60, "240": 180, "1D": 730, "3D": 1460, "1W": 2190}
 MIN_FROM = 1388534400
-TICKER_TTL = 15.0
-CANDLES_TTL = 20.0
+TICKER_TTL = 5.0    # the Spot page polls every 10 s, like Cycle; tabs share one Indodax call
+CANDLES_TTL = 5.0
 
 
 class Indodax:
