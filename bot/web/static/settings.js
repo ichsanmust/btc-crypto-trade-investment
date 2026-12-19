@@ -1,0 +1,134 @@
+// Setting: Telegram bot token + chat id, Cycle Telegram alert switch, Telegram test, password change.
+import { api, connectWs, el, initShell } from "/static/shell.js";
+
+const $ = (id) => document.getElementById(id);
+const view = { saved: null };
+
+function errorSlot(form, key) {
+  return form.querySelector(`[data-error="${key}"]`);
+}
+
+function clearErrors(form) {
+  for (const p of form.querySelectorAll("[data-error]")) p.textContent = "";
+}
+
+/** Shows a "<field>: message" detail next to that field; returns false when no such field exists. */
+function showFieldError(form, detail) {
+  const i = detail.indexOf(": ");
+  const slot = i > 0 ? errorSlot(form, detail.slice(0, i)) : null;
+  if (!slot) return false;
+  slot.textContent = detail.slice(i + 2);
+  return true;
+}
+
+// ---- Telegram settings ----------------------------------------------------------------
+function renderSettings(s) {
+  const token = el("input", { id: "s-telegram_bot_token", name: "telegram_bot_token", type: "password",
+    autocomplete: "off", spellcheck: "false",
+    placeholder: s.telegram_bot_token_set ? `tersimpan (${s.telegram_bot_token_hint}) · kosong = tidak diubah` : "123456789:ABC…" });
+  const clear = el("input", { id: "s-token-clear", name: "token_clear", type: "checkbox", disabled: !s.telegram_bot_token_set });
+  const chat = el("input", { id: "s-telegram_chat_id", name: "telegram_chat_id", type: "text", inputmode: "text",
+    autocomplete: "off", value: s.telegram_chat_id, placeholder: "contoh -1001234567890 atau @nama_channel" });
+  const alert = el("input", { id: "s-cycle_alert_telegram", name: "cycle_alert_telegram", type: "checkbox", checked: s.cycle_alert_telegram });
+  $("settings-fields").replaceChildren(
+    el("div", { class: "field" },
+      el("label", { for: token.id, text: "Token bot Telegram" }), token,
+      el("span", { class: "hint", text: s.telegram_bot_token_set ? `Token tersimpan, berakhiran ${s.telegram_bot_token_hint}. Tidak pernah ditampilkan utuh.` : "Belum ada token. Buat bot lewat @BotFather." }),
+      el("p", { class: "error", "data-error": "telegram_bot_token" })),
+    el("label", { class: "check", for: clear.id }, clear, el("span", { text: "Hapus token tersimpan" })),
+    el("div", { class: "field" },
+      el("label", { for: chat.id, text: "Chat id Telegram" }), chat,
+      el("p", { class: "error", "data-error": "telegram_chat_id" })),
+    el("label", { class: "check", for: alert.id }, alert,
+      el("span", {}, "Alert Telegram halaman Cycle ", el("span", { class: "muted", text: "· sinyal long/short, keluar posisi, zona waspada (info saja)" }))),
+    el("p", { class: "error", "data-error": "cycle_alert_telegram" }));
+  $("settings-save").disabled = false;
+}
+
+async function saveSettings(ev) {
+  ev.preventDefault();
+  const form = ev.currentTarget;
+  const msg = $("settings-msg");
+  clearErrors(form);
+  msg.textContent = "";
+  const changes = {};
+  const token = form.elements.telegram_bot_token.value.trim();
+  if (form.elements.token_clear.checked) changes.telegram_bot_token = "";
+  else if (token) changes.telegram_bot_token = token;
+  const chat = form.elements.telegram_chat_id.value.trim();
+  if (chat !== view.saved.telegram_chat_id) changes.telegram_chat_id = chat;
+  const alert = form.elements.cycle_alert_telegram.checked;
+  if (alert !== view.saved.cycle_alert_telegram) changes.cycle_alert_telegram = alert;
+  if (!Object.keys(changes).length) {
+    msg.textContent = "Tidak ada perubahan.";
+    return;
+  }
+  const btn = $("settings-save");
+  btn.disabled = true;
+  try {
+    view.saved = await api("/api/settings", { body: changes });
+    renderSettings(view.saved);
+    $("settings-msg").textContent = "Tersimpan.";
+  } catch (e) {
+    if (!(e.status === 422 && showFieldError(form, e.message))) msg.textContent = `Gagal menyimpan: ${e.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadSettings() {
+  try {
+    view.saved = await api("/api/settings");
+    renderSettings(view.saved);
+  } catch (e) {
+    $("settings-fields").replaceChildren(el("div", { class: "error", text: e.message }));
+  }
+}
+
+async function testTelegram() {
+  const btn = $("test-telegram");
+  const msg = $("test-telegram-msg");
+  btn.disabled = true;
+  msg.className = "note";
+  msg.textContent = "Mengirim…";
+  try {
+    const r = await api("/api/test/telegram", { body: {} });
+    msg.className = r.ok ? "note" : "error";
+    msg.textContent = `${r.ok ? "Berhasil" : "Gagal"}: ${r.detail}`;
+  } catch (e) {
+    msg.className = "error";
+    msg.textContent = `Gagal: ${e.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ---- password --------------------------------------------------------------------------------
+async function changePassword(ev) {
+  ev.preventDefault();
+  const form = ev.currentTarget;
+  const msg = $("password-msg");
+  clearErrors(form);
+  msg.textContent = "";
+  const { old, new: next, confirm: again } = form.elements;
+  if (!old.value) return void (errorSlot(form, "old").textContent = "wajib diisi");
+  if (!next.value) return void (errorSlot(form, "new").textContent = "wajib diisi");
+  if (next.value !== again.value) return void (errorSlot(form, "confirm").textContent = "tidak sama dengan password baru");
+  try {
+    await api("/api/password", { body: { old: old.value, new: next.value } });
+    form.reset();
+    msg.textContent = "Password diganti. Sesi lain sudah dikeluarkan.";
+  } catch (e) {
+    if (e.status === 400) errorSlot(form, "old").textContent = e.message;
+    else if (!(e.status === 422 && showFieldError(form, e.message))) msg.textContent = `Gagal: ${e.message}`;
+  }
+}
+
+// ---- wiring ----------------------------------------------------------------------------------
+$("settings-form").addEventListener("submit", saveSettings);
+$("password-form").addEventListener("submit", changePassword);
+$("test-telegram").addEventListener("click", testTelegram);
+
+initShell();
+connectWs(() => {});  // topbar price and feed status only
+loadSettings();

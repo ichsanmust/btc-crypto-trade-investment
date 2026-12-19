@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+httpx
+sqlalchemy>=2
+pymysql
+alembic
+pydantic>=2
+pydantic-settings
+pytest
+pytest-asyncio

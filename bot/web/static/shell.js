@@ -1,0 +1,200 @@
+// Shared page shell: navigation, REST helper, live WebSocket (topbar price), formatters.
+// Satu-satunya tempat warna di JS (spec 5.1); nilainya sama dengan token di app.css.
+export const PALETTE = {
+  bg: "#000000", surface: "#16181c", line: "#2f3336", text: "#e7e9ea", muted: "#71767b",
+  up: "#00ba7c", down: "#f4212e", accent: "#1d9bf0", manage: "#f59e0b", action: "#a855f7",
+  grid: "rgba(231, 233, 234, 0.05)",
+  upVol: "rgba(0, 186, 124, 0.35)", downVol: "rgba(244, 33, 46, 0.35)",
+};
+const WIB_OFFSET = 7 * 3600;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const TABS = [["/cycle", "Cycle"], ["/settings", "Setting"]];
+export const APP_NAME = "BTC Trade and Investment";
+
+// ---- DOM helper ---------------------------------------------------------------
+export function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return node;
+}
+
+// ---- formatters -----------------------------------------------------------------
+const MINUS = "−";
+
+export function fmtNum(v, digits = 2) {
+  if (v == null || !Number.isFinite(Number(v))) return "—";
+  const s = Math.abs(Number(v)).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return Number(v) < 0 ? MINUS + s : s;
+}
+
+export function fmtPrice(v) {
+  return fmtNum(v, 1);
+}
+
+/** Unix seconds (UTC) to WIB text: "HH:MM" (or "HH:MM:SS"), optionally prefixed with "13 Des ". */
+export function fmtWib(ts, withDate = false, withSeconds = false) {
+  if (ts == null) return "—";
+  const d = new Date((Number(ts) + WIB_OFFSET) * 1000);
+  const hms = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`
+    + (withSeconds ? `:${String(d.getUTCSeconds()).padStart(2, "0")}` : "");
+  return withDate ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hms}` : hms;
+}
+
+// ---- REST -------------------------------------------------------------------------
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** fetch wrapper: same-origin cookies, JSON in/out, 401 sends the browser to /login. */
+export async function api(path, opts = {}) {
+  const init = { credentials: "same-origin", method: opts.method || (opts.body !== undefined ? "POST" : "GET"),
+                 headers: { Accept: "application/json", ...(opts.headers || {}) } };
+  if (opts.body !== undefined) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(opts.body);
+  }
+  const res = await fetch(path, init);
+  if (res.status === 401 && !opts.noRedirect) {
+    location.assign("/login");
+    throw new ApiError(401, "not authenticated");
+  }
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    const detail = data && typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`;
+    throw new ApiError(res.status, detail);
+  }
+  return data;
+}
+
+// ---- nav ----------------------------------------------------------------------------
+const nav = { feed: null, dot: null, price: null, priceWrap: null, base24: null, health: null, wsOpen: false };
+
+/** Satu titik untuk header HP: penuh jika feed harga live. */
+function renderDot() {
+  if (!nav.dot || !nav.feed) return;
+  nav.dot.classList.toggle("ok", nav.feed.classList.contains("ok"));
+  nav.dot.title = nav.feed.textContent;
+  nav.dot.setAttribute("aria-label", nav.feed.textContent);
+}
+
+function renderFeed() {
+  if (!nav.feed) return;
+  const live = nav.wsOpen && !!(nav.health && nav.health.feed_connected);
+  nav.feed.textContent = !nav.wsOpen ? "Menyambung…" : live ? "Harga live" : "Harga putus";
+  nav.feed.classList.toggle("ok", live);
+  renderDot();
+}
+
+export function setNavPrice(price, base24) {
+  if (base24 > 0) nav.base24 = base24;
+  if (!nav.price || price == null) return;
+  nav.price.textContent = fmtPrice(price);
+  if (nav.priceWrap && nav.base24 > 0) {
+    nav.priceWrap.classList.toggle("is-up", price > nav.base24);
+    nav.priceWrap.classList.toggle("is-down", price < nav.base24);
+  }
+}
+
+async function logout() {
+  try {
+    await api("/api/logout", { body: {}, noRedirect: true });
+  } finally {
+    location.assign("/login");
+  }
+}
+
+/** Renders the nav into <header id="nav"> and loads the topbar price once. */
+export async function initShell() {
+  const host = document.getElementById("nav");
+  const here = location.pathname.replace(/\/+$/, "") || "/";
+  const pageName = { "/cycle": "cycle", "/settings": "settings" }[here];
+  if (pageName) document.body.classList.add("page-" + pageName);
+  nav.feed = el("span", { class: "stat", text: "Menyambung…" });
+  nav.dot = el("span", { class: "nav-dot", role: "img", title: "Menyambung…", "aria-label": "Menyambung…" });
+  nav.price = el("span", { class: "num nav-price", text: "—" });
+  nav.priceWrap = el("span", { class: "nav-pricewrap" }, "BTC ", nav.price);
+  const tabs = (cls, label) => el("nav", { class: cls, "aria-label": label },
+    TABS.map(([href, label]) => el("a", { class: `tab${href === here ? " on" : ""}`, href, text: label })));
+  host.replaceWith(el("header", { class: "nav", id: "nav" },
+    el("span", { class: "brand", title: APP_NAME },
+      el("span", { class: "brand-full", text: APP_NAME }), el("span", { class: "brand-short", text: "BTC T&I" })),
+    tabs("tabs", "Menu utama"),
+    el("div", { class: "nav-right" },
+      nav.feed,
+      nav.priceWrap,
+      nav.dot,
+      el("button", { class: "linkbtn", type: "button", text: "Logout", onclick: logout }))));
+  document.body.append(tabs("bottom-nav", "Menu bawah"));
+  renderFeed();
+  try {
+    const p = await api("/api/price");
+    setNavPrice(p.price, p.base24);
+    return p;
+  } catch (e) {
+    if (e.status !== 401) console.warn("price:", e.message);
+    return null;
+  }
+}
+
+// ---- WebSocket ------------------------------------------------------------------------
+const CLOSE_UNAUTHORIZED = 4401;
+
+/** Opens /ws, reconnects with backoff, drives the nav indicators; calls onMessage({type, data}). */
+export function connectWs(onMessage) {
+  let delay = 1000;
+  const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+
+  function open() {
+    const ws = new WebSocket(url);
+    ws.addEventListener("open", () => {
+      delay = 1000;
+      nav.wsOpen = true;
+      renderFeed();
+      onMessage({ type: "open", data: null });
+    });
+    ws.addEventListener("message", (ev) => {
+      let msg;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch {
+        return;
+      }
+      if (msg.type === "tick") setNavPrice(msg.data.price, msg.data.base24);
+      if (msg.type === "status") {
+        nav.health = msg.data;
+        renderFeed();
+      }
+      onMessage(msg);
+    });
+    ws.addEventListener("close", (ev) => {
+      nav.wsOpen = false;
+      renderFeed();
+      if (ev.code === CLOSE_UNAUTHORIZED) {
+        location.assign("/login");
+        return;
+      }
+      setTimeout(open, delay);
+      delay = Math.min(delay * 2, 15000);
+    });
+  }
+
+  open();
+}

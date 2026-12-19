@@ -1,0 +1,298 @@
+# Panduan Deploy VPS Baru: BTC Trade and Investment (Ubuntu 22.04 / 24.04)
+
+Panduan bertahap dari **VPS baru (kosong)** sampai aplikasi berjalan 24/7 (MySQL, WebSocket, HTTPS, systemd). Pilihan sudah ditetapkan: reverse proxy **Caddy**, tanpa domain, HTTPS gratis lewat **`<IP_VPS>.sslip.io`** (mis. IP `203.0.113.10` → `https://203.0.113.10.sslip.io`). Aplikasi ini hanya menampilkan informasi (halaman Cycle, sinyal, dan alert Telegram). **Tidak ada order atau trading.**
+
+VPS yang sudah menjalankan app lain (mis. btc-ai-bot di port 8000)? Pakai [`deploy-vps-existing.md`](deploy-vps-existing.md).
+
+---
+
+## Instruksi untuk AI Agent (Claude CLI di VPS) — baca dulu
+
+**Aturan:**
+
+1. Jalankan **Tahap 0** dulu dan laporkan hasilnya ke pemilik. Berhenti dan tanyakan bila ada kondisi **STOP**.
+2. **Rahasia:** password database dibuat acak dan langsung ditulis ke `.env` (Tahap 2); jangan dicetak ke terminal atau chat. Password login dashboard diketik **pemilik sendiri** (Tahap 3); agent tidak boleh meminta, menebak, atau mencetaknya. Token dan chat id Telegram diisi pemilik di halaman **Setting**, bukan di `.env`.
+3. **Jangan memakai perintah yang tidak pernah selesai** (`journalctl -f`, `tail -f`) atau interaktif (`crontab -e`, `nano`): semua perintah di panduan ini sudah dalam bentuk non-interaktif.
+4. Jangan memasang Nginx atau Certbot. Proxy sudah ditetapkan: Caddy + sslip.io.
+5. **Jalankan setiap blok kode sebagai satu perintah** (satu panggilan shell). Variabel shell seperti `DB_PW`, `PW`, `IP_VPS` tidak terbawa ke blok berikutnya; blok yang memerlukannya sudah mendefinisikannya sendiri.
+
+**Tanyakan ke pemilik sebelum eksekusi:**
+
+1. IP publik VPS (untuk alamat `<IP_VPS>.sslip.io`). Agent boleh mengusulkan hasil `curl -4 -s https://api.ipify.org`, tapi pemilik yang mengonfirmasi.
+2. Akses clone repo `https://github.com/ichsanmust/btc-crypto-trade-investment` branch `main` (bila private: deploy key SSH atau token, disiapkan pemilik). Direktori instalasi (default `/opt/btc-trade-investment`), user Linux (default `btcti`).
+3. Boleh membuat password database acak (tidak ditampilkan, hanya ada di `.env`)?
+4. Username login dashboard (misalnya `admin`).
+5. Boleh mengaktifkan firewall `ufw` (port SSH yang sedang dipakai diizinkan dulu)? Pasang backup MySQL harian (Tahap 7)?
+
+---
+
+## Aturan Arsitektur (wajib)
+
+1. **Satu worker.** Aplikasi menjalankan loop in-memory (harga, sinkronisasi candle Cycle); `python -m bot` sudah memakai `workers=1`. Jangan menjalankan lebih dari satu proses.
+2. **Bind lokal saja.** Aplikasi listen di `127.0.0.1:8002` di belakang Caddy. Jangan buka port 8002 atau 3306 ke publik. Uvicorn memakai `proxy_headers` dengan `forwarded_allow_ips=127.0.0.1`.
+3. **Rahasia hanya di `.env`** (chmod 600): `DATABASE_URL`. Token dan chat id Telegram disimpan di database lewat halaman Setting. Tidak ditulis ke log atau respons API.
+4. **`COOKIE_SECURE=true`** karena diakses lewat HTTPS.
+5. Spesifikasi minimal: 1 vCPU, 1 GB RAM, 20 GB SSD, **Python 3.11+**. Pastikan VPS bisa mengakses `data-api.binance.vision` (harga dan data Cycle).
+
+---
+
+## Tahap 0: Pemeriksaan (read-only)
+
+```bash
+lsb_release -ds; python3 --version
+free -h; df -h /
+sudo ss -ltnp | grep -E ':(22|80|443|3306|8002)\b' || true
+sudo ss -ltnp | grep sshd
+systemctl is-active mysql caddy nginx apache2 2>/dev/null || true
+sudo ufw status || true
+id btcti 2>/dev/null; ls -d /opt/btc-trade-investment 2>/dev/null || true
+curl -s -o /dev/null -w "data-api.binance.vision: %{http_code}\n" --max-time 8 https://data-api.binance.vision/api/v3/ping || echo "data-api.binance.vision: GAGAL"
+```
+
+**STOP dan tanyakan pemilik bila:**
+
+- Port 80/443 sudah dipakai, atau `mysql`/`caddy`/`nginx`/`apache2` sudah `active`: VPS ini **tidak kosong**; pakai [`deploy-vps-existing.md`](deploy-vps-existing.md).
+- `python3 --version` < 3.11 (Ubuntu 22.04 bawaan 3.10): usulkan Python 3.12 dari PPA deadsnakes, tunggu persetujuan, lalu pakai `python3.12` di Tahap 2:
+  ```bash
+  sudo add-apt-repository -y ppa:deadsnakes/ppa
+  sudo apt install -y python3.12 python3.12-venv
+  ```
+- SSH memakai port selain 22 (lihat baris `sshd`): di Tahap 1 izinkan **port itu** di `ufw`, bukan hanya `OpenSSH`.
+- User `btcti` atau folder `/opt/btc-trade-investment` sudah ada (instalasi sebelumnya).
+- `data-api.binance.vision` gagal: harga dan data Cycle tidak akan jalan; tanyakan pemilik.
+- `free -h` kolom *available* < 300 MB: usulkan swap 2 GB (lihat Lampiran A).
+
+---
+
+## Tahap 1: Persiapan VPS dan Firewall
+
+```bash
+sudo apt update && sudo DEBIAN_FRONTEND=noninteractive apt upgrade -y
+sudo apt install -y git curl ufw ca-certificates python3 python3-venv python3-pip build-essential
+sudo adduser --disabled-password --gecos "" btcti
+```
+
+Firewall: hanya SSH, 80, 443 (JANGAN buka 3306 dan 8002). Bila SSH bukan port 22, ganti `OpenSSH` dengan `<PORT_SSH>/tcp`:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw --force enable
+sudo ufw status
+```
+
+---
+
+## Tahap 2: MySQL, Clone, Virtualenv, `.env`
+
+```bash
+sudo DEBIAN_FRONTEND=noninteractive apt install -y mysql-server
+sudo systemctl enable --now mysql
+sudo grep -E '^\s*bind-address' /etc/mysql/mysql.conf.d/mysqld.cnf || echo "bind-address default: 127.0.0.1"
+```
+
+Clone dan virtualenv (pakai `python3.12` bila Tahap 0 memasangnya):
+
+```bash
+sudo mkdir -p /opt/btc-trade-investment && sudo chown btcti:btcti /opt/btc-trade-investment
+sudo -u btcti git clone https://github.com/ichsanmust/btc-crypto-trade-investment.git /opt/btc-trade-investment
+# Repo private? clone dengan deploy key SSH atau token milik pemilik.
+cd /opt/btc-trade-investment
+sudo -u btcti python3 -m venv .venv
+sudo -u btcti .venv/bin/pip install --upgrade pip
+sudo -u btcti .venv/bin/pip install -r requirements.txt
+```
+
+Database, user, dan `.env` dalam satu blok. Password dibuat acak dan tidak pernah dicetak:
+
+```bash
+cd /opt/btc-trade-investment
+DB_PW="$(openssl rand -hex 16)"
+sudo mysql <<SQL
+CREATE DATABASE IF NOT EXISTS btc_trade_investment CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'btc_ti_user'@'127.0.0.1' IDENTIFIED BY '${DB_PW}';
+ALTER USER 'btc_ti_user'@'127.0.0.1' IDENTIFIED BY '${DB_PW}';
+GRANT ALL PRIVILEGES ON btc_trade_investment.* TO 'btc_ti_user'@'127.0.0.1';
+FLUSH PRIVILEGES;
+SQL
+sudo -u btcti cp .env.example .env
+sudo -u btcti sed -i \
+  -e "s#^DATABASE_URL=.*#DATABASE_URL=mysql+pymysql://btc_ti_user:${DB_PW}@127.0.0.1:3306/btc_trade_investment?charset=utf8mb4#" \
+  -e "s#^APP_HOST=.*#APP_HOST=127.0.0.1#" \
+  -e "s#^APP_PORT=.*#APP_PORT=8002#" \
+  -e "s#^COOKIE_SECURE=.*#COOKIE_SECURE=true#" \
+  .env
+sudo chmod 600 .env
+unset DB_PW
+sudo -u btcti .venv/bin/python -m alembic upgrade head
+```
+
+Cek tanpa membuka rahasia (nama variabel dan daftar tabel saja):
+
+```bash
+sudo grep -oE '^[A-Z_]+=' /opt/btc-trade-investment/.env | tr '\n' ' '; echo
+cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -c "from sqlalchemy import create_engine, inspect; from bot.config import get_env; print(sorted(inspect(create_engine(get_env().database_url)).get_table_names()))"
+```
+
+Skema dibuat oleh migrasi Alembic; tidak ada file SQL untuk diimpor. `.env` hanya berisi `DATABASE_URL`, `APP_HOST`, `APP_PORT`, `COOKIE_SECURE`.
+
+**Telegram (opsional, pemilik):** tidak diisi di `.env`. Setelah aplikasi jalan (Tahap 6), pemilik membuka **Setting**, mengisi token bot dan chat id, lalu menekan **Tes koneksi**. Saklar alert Cycle ada di Setting dan default-nya mati.
+
+---
+
+## Tahap 3: Akun Login (dijalankan pemilik)
+
+Password diketik interaktif dan tidak boleh lewat agent. Pemilik menjalankan sendiri di sesi SSH:
+
+```bash
+sudo -u btcti /opt/btc-trade-investment/.venv/bin/python -m bot.cli set-password --username admin
+```
+
+Agent cukup mengecek user sudah ada:
+
+```bash
+cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -c "from sqlalchemy import create_engine, text; from bot.config import get_env; e=create_engine(get_env().database_url); print([r[0] for r in e.connect().execute(text('select username from users'))])"
+```
+
+---
+
+## Tahap 4: Service systemd
+
+```bash
+sudo cp /opt/btc-trade-investment/deploy/btc-trade-investment.service /etc/systemd/system/btc-trade-investment.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now btc-trade-investment
+sleep 8
+sudo systemctl status btc-trade-investment --no-pager | head -n 12
+curl -s http://127.0.0.1:8002/api/health; echo
+```
+
+Respons berisi `status` (`ok` bila database dan harga sehat), `db`, `feed_connected`, `last_tick_age_s`. `degraded` pada detik-detik awal wajar; ulangi `curl` setelah beberapa detik. HTTP 503 berarti database gagal dicek.
+
+Port diambil dari `APP_PORT` di `.env` (default 8002), jadi file service tidak perlu diubah.
+
+---
+
+## Tahap 5: Caddy + HTTPS Gratis via sslip.io
+
+`<IP_VPS>.sslip.io` otomatis mengarah ke IP VPS tanpa setting DNS, dan Caddy mengambil sertifikat Let's Encrypt sendiri. Port 80 dan 443 harus terbuka (Tahap 1).
+
+```bash
+sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null
+sudo apt update && sudo apt install -y caddy
+```
+
+Pasang Caddyfile dengan IP publik VPS yang sudah dikonfirmasi pemilik (ganti `203.0.113.10`):
+
+```bash
+IP_VPS=203.0.113.10
+sed "s/203.0.113.10/$IP_VPS/" /opt/btc-trade-investment/deploy/Caddyfile.example | sudo tee /etc/caddy/Caddyfile >/dev/null
+sudo cat /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl enable caddy
+sudo systemctl reload caddy || sudo systemctl restart caddy
+```
+
+Hasilnya `/etc/caddy/Caddyfile`:
+
+```caddy
+203.0.113.10.sslip.io {
+    encode gzip
+    reverse_proxy 127.0.0.1:8002
+}
+```
+
+Caddy meneruskan header `Host` dan WebSocket (`/ws`) secara otomatis. Sertifikat pertama bisa butuh beberapa puluh detik; cek dengan `sudo journalctl -u caddy -n 50 --no-pager`.
+
+> Jangan akses lewat `http://<IP_VPS>` langsung: password login lewat tanpa enkripsi, dan dengan `COOKIE_SECURE=true` cookie login tidak terkirim lewat HTTP.
+
+> Bila kelak punya domain: arahkan A-record ke IP VPS, ganti baris `<IP_VPS>.sslip.io` di Caddyfile dengan nama domain, `caddy validate`, lalu `sudo systemctl reload caddy`.
+
+---
+
+## Tahap 6: Verifikasi
+
+```bash
+IP_VPS=203.0.113.10   # IP yang sama dengan Tahap 5
+curl -s http://127.0.0.1:8002/api/health; echo
+curl -s -o /dev/null -w "publik /login: %{http_code}\n" "https://${IP_VPS}.sslip.io/login"
+curl -s -o /dev/null -w "binance: %{http_code}\n" https://data-api.binance.vision/api/v3/ping
+sudo journalctl -u btc-trade-investment -n 50 --no-pager
+sudo ufw status
+```
+
+Harus: health `"status":"ok"` dengan `db` = true; `/login` publik `200`. Pemilik lalu membuka `https://<IP_VPS>.sslip.io`, login, dan memastikan:
+
+- header menampilkan **Feed live** dan harga BTC bergerak;
+- halaman **Cycle** terbuka. Start pertama butuh **1–2 menit** untuk data harian dari 2017 (chart terisi bertahap);
+- di **Setting**, **Tes koneksi** Telegram berhasil (bila token sudah diisi).
+
+Setelah mengisi atau mengubah `.env`: `sudo systemctl restart btc-trade-investment`.
+
+---
+
+## Tahap 7: Backup MySQL Harian (opsional)
+
+File kredensial root-only memakai password dari `.env` tanpa mencetaknya, lalu satu baris cron ditambahkan secara non-interaktif:
+
+```bash
+sudo mkdir -p /opt/backups/btc-trade-investment
+PW="$(sudo grep '^DATABASE_URL=' /opt/btc-trade-investment/.env | sed -E 's#.*://[^:]+:([^@]+)@.*#\1#')"
+sudo bash -c "umask 077; printf '[client]\nhost=127.0.0.1\nuser=btc_ti_user\npassword=%s\n' '$PW' > /root/.btc-ti-backup.cnf"
+unset PW
+LINE='0 3 * * * bash -o pipefail -c '"'"'mysqldump --defaults-extra-file=/root/.btc-ti-backup.cnf --single-transaction btc_trade_investment | gzip > /opt/backups/btc-trade-investment/btc_$(date +\%F).sql.gz && find /opt/backups/btc-trade-investment -name "*.sql.gz" -mtime +14 -delete'"'"''
+( sudo crontab -l 2>/dev/null | grep -v 'btc_trade_investment' ; echo "$LINE" ) | sudo crontab -
+sudo crontab -l
+```
+
+Backup jam 03:00, simpan 14 hari. `pipefail` membuat dump yang gagal berhenti sebelum rotasi, jadi backup lama tidak ikut terhapus. Uji sekali: `sudo bash -o pipefail -c 'mysqldump --defaults-extra-file=/root/.btc-ti-backup.cnf --single-transaction btc_trade_investment | gzip > /tmp/btc_ti_test.sql.gz' && ls -lh /tmp/btc_ti_test.sql.gz`. Sebaiknya salin berkala ke luar VPS.
+
+---
+
+## Tahap 8: Update dari Git
+
+```bash
+cd /opt/btc-trade-investment
+sudo -u btcti git pull
+sudo -u btcti .venv/bin/pip install -r requirements.txt
+sudo systemctl restart btc-trade-investment
+sleep 8; curl -s http://127.0.0.1:8002/api/health; echo
+```
+
+Migrasi database jalan otomatis saat aplikasi start.
+
+---
+
+## Lampiran A: Swap 2 GB (hanya dengan persetujuan pemilik)
+
+```bash
+swapon --show
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h
+```
+
+Lewati bila `swapon --show` sudah menampilkan swap.
+
+---
+
+## Troubleshooting Cepat
+
+| Gejala | Penyebab umum | Solusi |
+| :--- | :--- | :--- |
+| Browser: sertifikat tidak valid / situs tidak bisa dibuka | Caddy belum dapat sertifikat (port 80/443 tertutup, IP salah di Caddyfile) | `sudo ufw status` (80 dan 443 harus ALLOW); cek IP di `/etc/caddy/Caddyfile`; `sudo journalctl -u caddy -n 50 --no-pager`. |
+| `502 Bad Gateway` | Aplikasi tidak jalan di `127.0.0.1:8002` | `sudo systemctl status btc-trade-investment --no-pager`; `curl -s http://127.0.0.1:8002/api/health`. |
+| Login / simpan Setting dibalas 403 | Membuka lewat alamat lain (mis. IP langsung) sehingga `Origin` tidak cocok | Selalu buka lewat `https://<IP_VPS>.sslip.io`. |
+| Login berhasil tapi langsung keluar lagi | `COOKIE_SECURE=true` tetapi akses lewat HTTP | Akses lewat HTTPS. |
+| Harga tidak bergerak / chart Cycle kosong | `data-api.binance.vision` tidak bisa diakses dari VPS | `curl -sI https://data-api.binance.vision/api/v3/ping`; cek log `journalctl`. Chart Cycle juga terisi bertahap saat start pertama (1–2 menit). |
+| `status: degraded` terus | Harga putus atau loop mati | `sudo journalctl -u btc-trade-investment -n 100 --no-pager`; cek koneksi keluar ke Binance. |
+| `Can't connect to MySQL server` | MySQL mati atau host user salah | `sudo systemctl status mysql --no-pager`; `DATABASE_URL` pakai `127.0.0.1`, cocok dengan `'btc_ti_user'@'127.0.0.1'`. |
+| `Access denied for user 'btc_ti_user'` | Password `.env` tidak sama dengan MySQL | Ulangi blok database Tahap 2 (password baru, `.env` ditulis ulang), lalu restart. |
+| Terkunci dari SSH setelah `ufw enable` | Port SSH bukan 22 dan tidak diizinkan | Masuk lewat konsol web penyedia VPS, `sudo ufw allow <PORT_SSH>/tcp`. |
+| Alert Telegram tidak datang | Token/chat id belum diisi di Setting, atau saklar alert mati | Isi di halaman Setting, tekan Tes koneksi. |
+| Loop berjalan ganda | Lebih dari satu proses aplikasi | Pastikan hanya satu service `btc-trade-investment` berjalan. |
+| Restart lambat, `stop-sigterm timed out` | Koneksi `/ws` browser masih terbuka | `TimeoutStopSec=15` sudah di file service. |

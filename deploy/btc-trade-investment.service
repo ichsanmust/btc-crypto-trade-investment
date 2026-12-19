@@ -1,0 +1,23 @@
+[Unit]
+Description=BTC Trade and Investment (FastAPI, halaman Cycle, info saja)
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=btcti
+Group=btcti
+WorkingDirectory=/opt/btc-trade-investment
+EnvironmentFile=/opt/btc-trade-investment/.env
+ExecStart=/opt/btc-trade-investment/.venv/bin/python -m bot
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+# Hardening dasar
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
