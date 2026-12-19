@@ -1,4 +1,4 @@
-# Panduan Deploy VPS Baru: BTC Trade and Investment (Ubuntu 22.04 / 24.04)
+# Panduan Deploy VPS Baru: BTC Crypto Trade and Investment (Ubuntu 22.04 / 24.04)
 
 Panduan bertahap dari **VPS baru (kosong)** sampai aplikasi berjalan 24/7 (MySQL, WebSocket, HTTPS, systemd). Pilihan sudah ditetapkan: reverse proxy **Caddy**, tanpa domain, HTTPS gratis lewat **`<IP_VPS>.sslip.io`** (mis. IP `203.0.113.10` → `https://203.0.113.10.sslip.io`). Aplikasi ini hanya menampilkan informasi (halaman Cycle, sinyal, dan alert Telegram). **Tidak ada order atau trading.**
 

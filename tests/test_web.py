@@ -82,7 +82,7 @@ def test_pages_need_login_and_home_goes_to_cycle(rig):
     assert c.get("/").headers["location"] == "/cycle"
     for path in ("/cycle", "/settings"):
         r = c.get(path)
-        assert r.status_code == 200 and "BTC Trade and Investment" in r.text
+        assert r.status_code == 200 and "BTC Crypto Trade and Investment" in r.text
 
 
 def test_login_logout_and_password(rig):

@@ -1,4 +1,4 @@
-# BTC Trade and Investment
+# BTC Crypto Trade and Investment
 
 Aplikasi web kecil untuk memantau siklus BTC: halaman **Cycle** dengan chart BTC sejak 2017 (W/D/4H/1H), DCL dan WCL, siklus 4 tahunan, sinyal swing long/short, zona waspada, kalkulator leverage dan ukuran posisi, serta bagian **Aturan**. Opsional, alert sinyal dikirim ke Telegram.
 

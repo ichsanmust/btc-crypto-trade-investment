@@ -1,5 +1,5 @@
 [Unit]
-Description=BTC Trade and Investment (FastAPI, halaman Cycle, info saja)
+Description=BTC Crypto Trade and Investment (FastAPI, halaman Cycle, info saja)
 After=network-online.target mysql.service
 Wants=network-online.target
 

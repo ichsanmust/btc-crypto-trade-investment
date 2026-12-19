@@ -86,7 +86,7 @@ def test_cycle_layer_buttons_match_defaults():
 def test_branding_and_only_kept_pages():
     for path in STATIC.glob("*.html"):
         text = path.read_text()
-        assert "BTC AI Bot" not in text and "BTC Trade and Investment" in text, path.name
+        assert "BTC AI Bot" not in text and "BTC Crypto Trade and Investment" in text, path.name
     assert {p.name for p in STATIC.glob("*.html")} == {"login.html", "cycle.html", "settings.html"}
     shell = (STATIC / "shell.js").read_text()
-    assert '"BTC Trade and Investment"' in shell and "brand-short" in shell
+    assert '"BTC Crypto Trade and Investment"' in shell and "brand-short" in shell

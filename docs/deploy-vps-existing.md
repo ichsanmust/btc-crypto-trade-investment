@@ -1,8 +1,8 @@
-# Panduan Deploy ke VPS yang Sudah Menjalankan App Lain: BTC Trade and Investment
+# Panduan Deploy ke VPS yang Sudah Menjalankan App Lain: BTC Crypto Trade and Investment
 
-Untuk VPS yang **sudah** menjalankan btc-ai-bot (Caddy + MySQL + systemd, port 8000). BTC Trade and Investment dipasang **berdampingan**, tanpa mengganggu bot lama:
+Untuk VPS yang **sudah** menjalankan btc-ai-bot (Caddy + MySQL + systemd, port 8000). BTC Crypto Trade and Investment dipasang **berdampingan**, tanpa mengganggu bot lama:
 
-| | Bot lama (sudah ada, jangan disentuh) | BTC Trade and Investment (baru) |
+| | Bot lama (sudah ada, jangan disentuh) | BTC Crypto Trade and Investment (baru) |
 |---|---|---|
 | Alamat | `https://btc.<IP_VPS>.sslip.io` | `https://ti.<IP_VPS>.sslip.io` |
 | Port lokal | `127.0.0.1:8000` | `127.0.0.1:8002` |
@@ -163,7 +163,7 @@ cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -c "from sqlalche
 sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%F-%H%M)
 sudo tee -a /etc/caddy/Caddyfile >/dev/null <<'CADDY'
 
-# BTC Trade and Investment (info saja) - ditambahkan berdampingan dengan btc-ai-bot
+# BTC Crypto Trade and Investment (info saja) - ditambahkan berdampingan dengan btc-ai-bot
 ti.<IP_VPS>.sslip.io {
     encode gzip
     reverse_proxy 127.0.0.1:8002
@@ -239,7 +239,7 @@ Jam 03:30 (setengah jam setelah backup bot lama jam 03:00), simpan 14 hari.
 
 ---
 
-## Rollback (melepas BTC Trade and Investment tanpa menyentuh bot lama)
+## Rollback (melepas BTC Crypto Trade and Investment tanpa menyentuh bot lama)
 
 ```bash
 sudo systemctl disable --now btc-trade-investment

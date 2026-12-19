@@ -28,7 +28,8 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-19
 
 ### Fitur
-- `(commit awal)` Aplikasi baru **BTC Trade and Investment**: salinan fitur Cycle dari btc-ai-bot (halaman Cycle, login, Setting dengan Telegram di database, harga topbar dari Binance, database sendiri, port 8002). Deploy: lokal sejak 2026-12-19
+- `(commit ini)` Nama aplikasi jadi **BTC Crypto Trade and Investment** (judul halaman, topbar, login, pesan tes Telegram, dokumen); di HP topbar memakai "BTC CT&I". Folder, database, dan nama service tetap `btc-trade-investment`. Deploy: lokal sejak 2026-12-19
+- `210e870` Aplikasi baru **BTC Trade and Investment**: salinan fitur Cycle dari btc-ai-bot (halaman Cycle, login, Setting dengan Telegram di database, harga topbar dari Binance, database sendiri, port 8002). Deploy: lokal sejak 2026-12-19
 
 ### Dokumen
 - `CLAUDE.md`, panduan deploy (lokal, VPS baru, VPS yang sudah menjalankan app lain), contoh service systemd dan Caddyfile, `README.md`, serta tabel status di `docs/superpowers/README.md` untuk aplikasi baru ini.
