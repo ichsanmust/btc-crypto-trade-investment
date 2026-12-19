@@ -11,10 +11,11 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from bti.auth import IpLimiter, require_user
-from bti.web import api, ws
+from bti.spot.indodax import Indodax
+from bti.web import api, spot_api, ws
 
 STATIC = Path(__file__).resolve().parent / "static"
-PAGES = {"/cycle": "cycle", "/settings": "settings"}
+PAGES = {"/cycle": "cycle", "/spot": "spot", "/settings": "settings"}
 APP_NAME = "BTC Crypto Trade and Investment"
 
 
@@ -72,7 +73,7 @@ async def _home():
     return RedirectResponse("/cycle", status_code=302)
 
 
-def create_app(session_factory, hub, env, price=None, cycle=None) -> FastAPI:
+def create_app(session_factory, hub, env, price=None, cycle=None, spot_market=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         for svc in (price, cycle):
@@ -90,6 +91,7 @@ def create_app(session_factory, hub, env, price=None, cycle=None) -> FastAPI:
     app.state.hub = hub
     app.state.price = price
     app.state.cycle = cycle
+    app.state.spot_market = spot_market or Indodax()
     app.state.env = env
     app.state.login_limiter = IpLimiter()  # failed /api/login and /api/password per client IP
     app.state.diag_last = {}  # connection-test cooldowns (Setting page)
@@ -101,6 +103,7 @@ def create_app(session_factory, hub, env, price=None, cycle=None) -> FastAPI:
     app.add_api_route("/login", _page_route("login"), methods=["GET"], include_in_schema=False)
     app.mount("/static", StaticFiles(directory=STATIC, check_dir=False), name="static")
     app.include_router(api.router)
+    app.include_router(spot_api.router)
     app.include_router(ws.router)
     app.add_middleware(SecurityHeaders, hsts=env.cookie_secure)
     return app
