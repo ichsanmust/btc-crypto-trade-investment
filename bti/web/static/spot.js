@@ -1,6 +1,6 @@
 // Spot: catatan BTC spot Indodax (manual). Harga rata-rata beli, PNL, chart dengan penanda beli/jual,
 // simulasi DCA dan riwayat transaksi. Info saja: aplikasi ini tidak pernah memasang order.
-import { api, connectWs, el, fmtNum, fmtWib, initShell, PALETTE } from "/static/shell.js";
+import { api, busy, connectWs, el, fmtNum, fmtWib, initShell, PALETTE } from "/static/shell.js";
 
 const C = PALETTE;
 const WIB = 7 * 3600;
@@ -321,7 +321,12 @@ async function loadSummary() {
   }
 }
 
-async function loadTxs() {
+async function loadTxs(showLoading) {
+  if (showLoading || !st.txs.length) {
+    $("table").replaceChildren(el("div", { class: "table-loading", role: "status" },
+      el("span", { class: "spinner", "aria-hidden": "true" }), "Memuat riwayat…"));
+    $("pager").replaceChildren();
+  }
   try {
     st.txs = await api(`/api/spot/transactions${st.side ? `?side=${st.side}` : ""}`);
     renderTable();
@@ -537,15 +542,15 @@ function openForm(tx, opener) {
     if (last === "total") body.total_idr = num(f.total.value);
     if (last === "qty") body.quantity = num(f.qty.value);
     if (last && !(body.total_idr > 0 || body.quantity > 0)) { err.textContent = "Nominal atau jumlah BTC harus lebih dari 0."; return; }
-    save.disabled = true;
-    try {
-      await api(edit ? `/api/spot/transactions/${tx.id}` : "/api/spot/transactions", { method: edit ? "PUT" : "POST", body });
-      closeModal();
-      reloadAll();
-    } catch (e) {
-      err.textContent = e.message || String(e);
-      save.disabled = false;
-    }
+    await busy(save, "Menyimpan…", async () => {
+      try {
+        await api(edit ? `/api/spot/transactions/${tx.id}` : "/api/spot/transactions", { method: edit ? "PUT" : "POST", body });
+        closeModal();
+        reloadAll();
+      } catch (e) {
+        err.textContent = e.message || String(e);
+      }
+    });
   });
   openModal(edit ? "Edit transaksi" : "Catat transaksi", form, opener);
 }
@@ -555,17 +560,17 @@ function openDelete(tx, opener) {
   const cancel = el("button", { type: "button", class: "btn", text: "Batal", onclick: closeModal });
   const del = el("button", { type: "button", class: "btn danger", text: "Ya, hapus" });
   del.addEventListener("click", async () => {
-    del.disabled = cancel.disabled = true;
-    del.textContent = "Menghapus…";
-    try {
-      await api(`/api/spot/transactions/${tx.id}`, { method: "DELETE" });
-      closeModal();
-      reloadAll();
-    } catch (e) {
-      err.textContent = e.message || String(e);
-      del.disabled = cancel.disabled = false;
-      del.textContent = "Ya, hapus";
-    }
+    cancel.disabled = true;
+    await busy(del, "Menghapus…", async () => {
+      try {
+        await api(`/api/spot/transactions/${tx.id}`, { method: "DELETE" });
+        closeModal();
+        reloadAll();
+      } catch (e) {
+        err.textContent = e.message || String(e);
+      }
+    });
+    cancel.disabled = false;
   });
   const row = (k, v) => el("div", { class: "spot-confirm-row" }, el("span", { class: "k", text: k }), el("span", { class: "v", text: v }));
   const body = el("div", { class: "sec-body spot-confirm" },
@@ -583,6 +588,30 @@ function openDelete(tx, opener) {
     el("div", { class: "spot-confirm-actions" }, cancel, del));
   openModal("Hapus transaksi ini?", body, opener, { cls: "spot-modal-sm", focus: cancel });
 }
+
+// ---- CSV export ----------------------------------------------------------------------------------
+$("export").addEventListener("click", async (ev) => {
+  // Fetch the file ourselves so the button can show a spinner until it is ready.
+  ev.preventDefault();
+  const a = ev.currentTarget;
+  await busy(a, "Mengekspor…", async () => {
+    try {
+      const res = await fetch(a.href, { credentials: "same-origin" });
+      if (res.status === 401) { location.assign("/login"); return; }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const m = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") || "");
+      const url = URL.createObjectURL(blob);
+      const link = el("a", { href: url, download: m ? m[1] : "spot_btc.csv" });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      alert(`Export CSV gagal: ${e.message || e}`);
+    }
+  });
+});
 
 // ---- controls and boot -------------------------------------------------------------------------------
 function markOn() {
@@ -620,7 +649,7 @@ pick("quote", "quote", (v) => {
   st.series.applyOptions({ priceFormat: { type: "price", ...priceFmt() } });
   loadChart(false);
 });
-pick("side", "side", (v) => { st.side = v; st.page = 1; loadTxs(); });
+pick("side", "side", (v) => { st.side = v; st.page = 1; loadTxs(true); });
 $("per").value = String(st.per);
 $("per").addEventListener("change", () => { st.per = Number($("per").value); localStorage.setItem(KEY.per, String(st.per)); st.page = 1; renderTable(); });
 $("add").addEventListener("click", (ev) => openForm(null, ev.currentTarget));

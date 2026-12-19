@@ -1,4 +1,4 @@
-import { api } from "/static/shell.js";
+import { api, startBusy } from "/static/shell.js";
 
 const MESSAGES = {
   401: "Username atau password salah.",
@@ -17,15 +17,15 @@ form.addEventListener("submit", async (ev) => {
     return;
   }
   error.textContent = "";
-  submit.disabled = true;
+  const done = startBusy(submit, "Masuk…");
+  if (!done) return;
   try {
     await api("/api/login", { body: { username, password }, noRedirect: true });
-    location.assign("/cycle");
+    location.assign("/cycle");   // spinner stays until Cycle loads
   } catch (e) {
+    done();
     error.textContent = MESSAGES[e.status] || `Login gagal: ${e.message}`;
     form.password.value = "";
     form.password.focus();
-  } finally {
-    submit.disabled = false;
   }
 });

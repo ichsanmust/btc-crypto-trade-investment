@@ -1,5 +1,5 @@
 // Setting: Telegram bot token + chat id, Cycle Telegram alert switch, Telegram test, password change.
-import { api, connectWs, el, initShell } from "/static/shell.js";
+import { api, busy, connectWs, el, initShell } from "/static/shell.js";
 
 const $ = (id) => document.getElementById(id);
 const view = { saved: null };
@@ -63,17 +63,15 @@ async function saveSettings(ev) {
     msg.textContent = "Tidak ada perubahan.";
     return;
   }
-  const btn = $("settings-save");
-  btn.disabled = true;
-  try {
-    view.saved = await api("/api/settings", { body: changes });
-    renderSettings(view.saved);
-    $("settings-msg").textContent = "Tersimpan.";
-  } catch (e) {
-    if (!(e.status === 422 && showFieldError(form, e.message))) msg.textContent = `Gagal menyimpan: ${e.message}`;
-  } finally {
-    btn.disabled = false;
-  }
+  await busy($("settings-save"), "Menyimpan…", async () => {
+    try {
+      view.saved = await api("/api/settings", { body: changes });
+      renderSettings(view.saved);
+      $("settings-msg").textContent = "Tersimpan.";
+    } catch (e) {
+      if (!(e.status === 422 && showFieldError(form, e.message))) msg.textContent = `Gagal menyimpan: ${e.message}`;
+    }
+  });
 }
 
 async function loadSettings() {
@@ -88,19 +86,18 @@ async function loadSettings() {
 async function testTelegram() {
   const btn = $("test-telegram");
   const msg = $("test-telegram-msg");
-  btn.disabled = true;
   msg.className = "note";
-  msg.textContent = "Mengirim…";
-  try {
-    const r = await api("/api/test/telegram", { body: {} });
-    msg.className = r.ok ? "note" : "error";
-    msg.textContent = `${r.ok ? "Berhasil" : "Gagal"}: ${r.detail}`;
-  } catch (e) {
-    msg.className = "error";
-    msg.textContent = `Gagal: ${e.message}`;
-  } finally {
-    btn.disabled = false;
-  }
+  msg.textContent = "";
+  await busy(btn, "Mengirim…", async () => {
+    try {
+      const r = await api("/api/test/telegram", { body: {} });
+      msg.className = r.ok ? "note" : "error";
+      msg.textContent = `${r.ok ? "Berhasil" : "Gagal"}: ${r.detail}`;
+    } catch (e) {
+      msg.className = "error";
+      msg.textContent = `Gagal: ${e.message}`;
+    }
+  });
 }
 
 // ---- password --------------------------------------------------------------------------------
@@ -114,14 +111,16 @@ async function changePassword(ev) {
   if (!old.value) return void (errorSlot(form, "old").textContent = "wajib diisi");
   if (!next.value) return void (errorSlot(form, "new").textContent = "wajib diisi");
   if (next.value !== again.value) return void (errorSlot(form, "confirm").textContent = "tidak sama dengan password baru");
-  try {
-    await api("/api/password", { body: { old: old.value, new: next.value } });
-    form.reset();
-    msg.textContent = "Password diganti. Sesi lain sudah dikeluarkan.";
-  } catch (e) {
-    if (e.status === 400) errorSlot(form, "old").textContent = e.message;
-    else if (!(e.status === 422 && showFieldError(form, e.message))) msg.textContent = `Gagal: ${e.message}`;
-  }
+  await busy(form.querySelector('button[type="submit"]'), "Mengganti…", async () => {
+    try {
+      await api("/api/password", { body: { old: old.value, new: next.value } });
+      form.reset();
+      msg.textContent = "Password diganti. Sesi lain sudah dikeluarkan.";
+    } catch (e) {
+      if (e.status === 400) errorSlot(form, "old").textContent = e.message;
+      else if (!(e.status === 422 && showFieldError(form, e.message))) msg.textContent = `Gagal: ${e.message}`;
+    }
+  });
 }
 
 // ---- wiring ----------------------------------------------------------------------------------
