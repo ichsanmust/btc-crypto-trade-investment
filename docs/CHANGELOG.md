@@ -28,8 +28,8 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-19
 
 ### Fitur
-- `(commit ini)` Penanda loading di setiap tombol yang menunggu backend: spinner dan teks proses (Masuk…, Keluar…, Menyimpan…, Mengirim…, Mengganti…, Menghapus…, Mengekspor…), tombol tidak bisa diklik dua kali selama proses. Berlaku di Login, Logout, Setting (simpan, tes Telegram, ganti password), dan Spot (simpan transaksi, hapus, Export CSV); tabel riwayat Spot menampilkan "Memuat riwayat…" saat dimuat atau difilter. Deploy: belum
-- `(commit ini)` Halaman Spot menampilkan jam pembaruan terakhir (WIB, sampai detik) di legenda chart dan di judul kartu ringkasan, supaya terlihat halaman tetap diperbarui walau harga BTC/IDR Indodax sedang diam (pasar sepi, cache Cloudflare Indodax 30 detik). Deploy: belum
+- `e3f0fde` Penanda loading di setiap tombol yang menunggu backend: spinner dan teks proses (Masuk…, Keluar…, Menyimpan…, Mengirim…, Mengganti…, Menghapus…, Mengekspor…), tombol tidak bisa diklik dua kali selama proses. Berlaku di Login, Logout, Setting (simpan, tes Telegram, ganti password), dan Spot (simpan transaksi, hapus, Export CSV); tabel riwayat Spot menampilkan "Memuat riwayat…" saat dimuat atau difilter. Deploy: lokal sejak 2026-12-19
+- `cb01498` Halaman Spot menampilkan jam pembaruan terakhir (WIB, sampai detik) di legenda chart dan di judul kartu ringkasan, supaya terlihat halaman tetap diperbarui walau harga BTC/IDR Indodax sedang diam (pasar sepi, cache Cloudflare Indodax 30 detik). Deploy: lokal sejak 2026-12-19
 - `6ebe197` Chart Spot diperbarui tiap 10 detik seperti Cycle (sebelumnya 20 detik; cache Indodax di server 5 detik), dengan info di legenda seperti Cycle: "live · harga · diperbarui tiap 10 detik", atau "live terputus, menampilkan data terakhir" bila gagal. Deploy: lokal sejak 2026-12-19
 - `abbdb62` Aplikasi hanya memakai MySQL: opsi SQLite dihapus, `DATABASE_URL` wajib diisi dengan URL `mysql+pymysql://`; tanpa itu aplikasi, CLI, dan migrasi berhenti dengan pesan contoh URL (nilai URL tidak ditampilkan). Test tetap memakai SQLite in-memory. Deploy: lokal sejak 2026-12-19
 - `b626fb3` Halaman Spot: tombol Hapus di riwayat berwarna merah, popup konfirmasi hapus dirapikan (ringkasan transaksi, daftar detail, peringatan, tombol Batal/Ya hapus sama lebar, fokus awal di Batal), dan tabel riwayat muat di kartu (waktu dua baris). Deploy: lokal sejak 2026-12-19
@@ -46,6 +46,7 @@ git log --oneline -- bot/cycle/detect.py
 - `210e870` Aplikasi baru **BTC Trade and Investment**: salinan fitur Cycle dari btc-ai-bot (halaman Cycle, login, Setting dengan Telegram di database, harga topbar dari Binance, database sendiri, port 8002). Deploy: lokal sejak 2026-12-19
 
 ### Dokumen
+- Status penanda loading di tombol dan jam pembaruan halaman Spot: aktif di lokal.
 - Status Auto fit, garis avg simulasi, perbaikan tampilan Spot, hanya MySQL, dan pembaruan Spot tiap 10 detik: aktif di lokal.
 - Status halaman Spot: aktif di lokal, 17 transaksi BTCIDR dari scanner disalin ke database lokal.
 - `CLAUDE.md`, panduan deploy (lokal, VPS baru, VPS yang sudah menjalankan app lain), contoh service systemd dan Caddyfile, `README.md`, serta tabel status di `docs/superpowers/README.md` untuk aplikasi baru ini.
