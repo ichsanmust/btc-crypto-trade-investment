@@ -52,7 +52,32 @@ def login(client):
 
 def test_env_has_only_four_fields():
     assert set(Env.model_fields) == {"database_url", "app_host", "app_port", "cookie_secure"}
-    assert Env(_env_file=None).app_port == 8002
+    assert Env(_env_file=None, **SECRETS).app_port == 8002
+
+
+@pytest.mark.parametrize("url", ["sqlite:///data/app.db", "postgresql://u:p@h/db", ""])
+def test_env_accepts_mysql_only(url):
+    with pytest.raises(ValueError):
+        Env(_env_file=None, database_url=url)
+
+
+def test_env_database_url_required(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(ValueError):
+        Env(_env_file=None)
+
+
+def test_get_env_exits_with_hint_and_no_secret(monkeypatch, tmp_path):
+    from bti import config
+    monkeypatch.chdir(tmp_path)                      # no .env here
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///SECRET-PATH.db")
+    config.get_env.cache_clear()
+    try:
+        with pytest.raises(SystemExit) as e:
+            config.get_env()
+    finally:
+        config.get_env.cache_clear()
+    assert "mysql+pymysql://" in str(e.value) and "SECRET" not in str(e.value)
 
 
 def test_health_public(rig):
@@ -65,7 +90,7 @@ def test_health_public(rig):
     def broken():
         raise RuntimeError("db down")
 
-    r = TestClient(create_app(broken, EventHub(), Env(_env_file=None))).get("/api/health")
+    r = TestClient(create_app(broken, EventHub(), Env(_env_file=None, **SECRETS))).get("/api/health")
     assert r.status_code == 503 and r.json()["db"] is False
 
 
@@ -195,7 +220,8 @@ def test_main_runs_uvicorn_single_worker_on_8002(monkeypatch, tmp_path):
     import bti.__main__ as m
     seen = {}
     monkeypatch.setattr(m.uvicorn, "run", lambda app, **kw: seen.update(kw))
-    monkeypatch.setattr(m, "get_env", lambda: Env(_env_file=None, database_url=f"sqlite:///{tmp_path / 'a.db'}"))
+    monkeypatch.setattr(m, "get_env", lambda: Env(_env_file=None, **SECRETS))
+    monkeypatch.setattr(m, "build_app", lambda env: object())
     m.main()
     assert seen["workers"] == 1 and seen["port"] == 8002
 

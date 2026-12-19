@@ -9,8 +9,7 @@ class Base(DeclarativeBase):
 
 
 def make_engine(url: str, **kwargs):
-    if url.startswith("sqlite:///") and not url.startswith("sqlite:////"):
-        Path(url[len("sqlite:///"):]).parent.mkdir(parents=True, exist_ok=True)
+    """The app itself only gets MySQL URLs (bti.config); tests pass in-memory SQLite."""
     return create_engine(url, future=True, pool_pre_ping=not url.startswith("sqlite"), **kwargs)
 
 
@@ -30,7 +29,6 @@ def run_migrations(url: str, now: int | None = None) -> None:
     from alembic import command
     from alembic.config import Config
 
-    make_engine(url).dispose()   # creates the folder of a relative SQLite file
     root = Path(__file__).resolve().parent.parent
     cfg = Config(str(root / "alembic.ini"))
     cfg.set_main_option("script_location", str(root / "migrations"))
