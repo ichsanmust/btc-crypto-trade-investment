@@ -1,6 +1,6 @@
 # Hardening keamanan hasil audit 2026-12-19
 
-Status: Ditemukan (perbaikan di branch `fix/security-hardening`, menunggu persetujuan merge)
+Status: Diperbaiki (di `main` sejak 2026-12-19, commit `ea5771b`; belum aktif di lokal maupun VPS)
 
 ## Gejala dan bukti
 

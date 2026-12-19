@@ -54,4 +54,4 @@ Bug fix:
 
 | Tanggal | Bug | Catatan | Status | Commit |
 |---|---|---|---|---|
-| 2026-12-19 | Hardening keamanan hasil audit (header, batas login per IP, .gitignore, dependensi, systemd) | [fixes/2026-12-19-security-hardening.md](fixes/2026-12-19-security-hardening.md) | Ditemukan (di branch `fix/security-hardening`) | — |
+| 2026-12-19 | Hardening keamanan hasil audit (header, batas login per IP, .gitignore, dependensi, systemd) | [fixes/2026-12-19-security-hardening.md](fixes/2026-12-19-security-hardening.md) | Diperbaiki | `ea5771b` |
