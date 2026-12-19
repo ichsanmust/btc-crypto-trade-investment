@@ -1,6 +1,6 @@
 # Halaman Spot: pelacak BTC spot Indodax
 
-Status: Draft
+Status: Selesai 2026-12-19, commit `5636b71..df79d4c` (belum di-merge ke `main`)
 
 ## Latar belakang
 
@@ -40,6 +40,10 @@ Menu atas jadi **Cycle · Spot · Setting**.
 
 1. **Fee terhitung dua kali di total PNL.** Scanner menghitung `total PNL = floating + realized − total fee`, padahal fee BUY sudah masuk modal (dan floating PNL) dan fee SELL sudah dipotong dari hasil jual (realized PNL). Di sini: `total PNL = floating + realized`. Total fee tetap ditampilkan sebagai info.
 2. **Jual melebihi saldo.** Scanner memotong jumlah jual ke saldo saat menghitung modal yang keluar, tetapi tetap memakai seluruh nominal jual sebagai hasil, sehingga realized PNL bisa salah. Di sini API menolak (422) transaksi baru, edit, atau hapus yang membuat saldo BTC negatif pada titik waktu mana pun.
+
+3. **Persen total PNL** (ditambahkan setelah review): dibagi total pembelian sepanjang waktu (nominal + fee), bukan modal yang masih dipegang. Scanner membagi dengan modal tersisa, sehingga persen bisa melonjak ribuan persen setelah jual sebagian, dan kosong setelah jual habis. Persen floating PNL tetap dibagi modal yang masih dipegang.
+
+Diverifikasi 2026-12-19 dengan 17 transaksi asli: saldo, modal, avg buy (Rp 973.638.552), floating, realized, dan total fee sama persis dengan scanner; total PNL lebih besar Rp 131.514 (sama dengan total fee, sesuai koreksi 1).
 
 ## Hal teknis
 

@@ -1,6 +1,6 @@
 # Plan: halaman Spot (BTC spot Indodax)
 
-Status: Draft
+Status: Selesai 2026-12-19, commit `5636b71..df79d4c` (belum di-merge ke `main`)
 
 Spec: [specs/2026-12-19-spot-indodax.md](../specs/2026-12-19-spot-indodax.md). Sumber yang disalin: `../mexc-ai-setup-scanner/app/web/spot_routes.py`, `frontend/spot.html`, `frontend/spot.js`, `app/models.py` (`SpotTransaction`), `app/schemas.py` (`Spot*`), `tests/test_spot_api.py`.
 

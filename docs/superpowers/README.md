@@ -48,7 +48,7 @@ Bug fix:
 
 | Tanggal | Topik | Spec | Plan | Status | Commit |
 |---|---|---|---|---|---|
-| 2026-12-19 | Halaman Spot: pelacak BTC spot Indodax (avg buy, tanda beli/jual, PNL) | [specs/2026-12-19-spot-indodax.md](specs/2026-12-19-spot-indodax.md) | [plans/2026-12-19-spot-indodax.md](plans/2026-12-19-spot-indodax.md) | Draft | — |
+| 2026-12-19 | Halaman Spot: pelacak BTC spot Indodax (avg buy, tanda beli/jual, PNL) | [specs/2026-12-19-spot-indodax.md](specs/2026-12-19-spot-indodax.md) | [plans/2026-12-19-spot-indodax.md](plans/2026-12-19-spot-indodax.md) | Selesai 2026-12-19 (belum di-merge) | `5636b71..df79d4c` |
 
 ## Daftar bug fix
 
