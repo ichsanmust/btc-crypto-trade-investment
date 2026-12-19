@@ -1,6 +1,6 @@
 # Hardening keamanan hasil audit 2026-12-19
 
-Status: Diperbaiki (di `main` sejak 2026-12-19, commit `ea5771b`; belum aktif di lokal maupun VPS)
+Status: Aktif di lokal sejak 2026-12-19 18:36 (commit `ea5771b`, migrasi 0002 jalan di MySQL lokal); belum di VPS
 
 ## Gejala dan bukti
 
