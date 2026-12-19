@@ -1,4 +1,4 @@
-# Panduan Deploy Lokal (macOS): BTC Trade and Investment
+# Panduan Deploy Lokal (macOS): BTC Crypto Trade and Investment
 
 Menjalankan aplikasi di Mac sendiri dengan MySQL lokal. Ada dua cara menjalankan (Tahap 6):
 

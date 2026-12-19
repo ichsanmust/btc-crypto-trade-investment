@@ -8,7 +8,7 @@ import httpx
 TELEGRAM_API = "https://api.telegram.org"
 TIMEOUT_S = 30
 DETAIL_MAX = 200
-TEST_TEXT = "Tes koneksi dari BTC Trade and Investment: Telegram OK."
+TEST_TEXT = "Tes koneksi dari BTC Crypto Trade and Investment: Telegram OK."
 
 
 def _scrub(text: str, *secrets: str) -> str:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Menjalankan BTC Trade and Investment di Mac lokal sebagai layanan launchd (pengganti systemd di VPS).
+# Menjalankan BTC Crypto Trade and Investment di Mac lokal sebagai layanan launchd (pengganti systemd di VPS).
 # Pemakaian: scripts/local.sh <perintah>   (lihat `scripts/local.sh help`)
 set -euo pipefail
 

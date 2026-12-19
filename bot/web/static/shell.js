@@ -9,7 +9,7 @@ export const PALETTE = {
 const WIB_OFFSET = 7 * 3600;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const TABS = [["/cycle", "Cycle"], ["/settings", "Setting"]];
-export const APP_NAME = "BTC Trade and Investment";
+export const APP_NAME = "BTC Crypto Trade and Investment";
 
 // ---- DOM helper ---------------------------------------------------------------
 export function el(tag, attrs = {}, ...children) {
@@ -135,7 +135,7 @@ export async function initShell() {
     TABS.map(([href, label]) => el("a", { class: `tab${href === here ? " on" : ""}`, href, text: label })));
   host.replaceWith(el("header", { class: "nav", id: "nav" },
     el("span", { class: "brand", title: APP_NAME },
-      el("span", { class: "brand-full", text: APP_NAME }), el("span", { class: "brand-short", text: "BTC T&I" })),
+      el("span", { class: "brand-full", text: APP_NAME }), el("span", { class: "brand-short", text: "BTC CT&I" })),
     tabs("tabs", "Menu utama"),
     el("div", { class: "nav-right" },
       nav.feed,

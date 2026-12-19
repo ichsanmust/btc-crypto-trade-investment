@@ -15,7 +15,7 @@ from bot.web import api, ws
 
 STATIC = Path(__file__).resolve().parent / "static"
 PAGES = {"/cycle": "cycle", "/settings": "settings"}
-APP_NAME = "BTC Trade and Investment"
+APP_NAME = "BTC Crypto Trade and Investment"
 
 
 def _page_route(name: str):
