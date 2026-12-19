@@ -9,11 +9,11 @@ import logging
 import time
 from dataclasses import asdict
 
-from bot.cycle.alerts import alert_events
-from bot.cycle.detect import cycle_state
-from bot.cycle.source import STEP
-from bot.cycle.store import last_time, load, sync_interval
-from bot.settings_store import get_state, load_settings, set_state
+from bti.cycle.alerts import alert_events
+from bti.cycle.detect import cycle_state
+from bti.cycle.source import STEP
+from bti.cycle.store import last_time, load, sync_interval
+from bti.settings_store import get_state, load_settings, set_state
 
 log = logging.getLogger(__name__)
 

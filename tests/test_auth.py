@@ -5,12 +5,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.pool import StaticPool
 
-from bot import auth
-from bot.auth import (COOKIE_NAME, LoginFailed, LoginLocked, change_password, check_origin,
+from bti import auth
+from bti.auth import (COOKIE_NAME, LoginFailed, LoginLocked, change_password, check_origin,
                       hash_password, login, logout, require_user, set_password,
                       user_for_token, verify_password)
-from bot.db import init_db, make_engine, make_session_factory
-from bot.models import User, UserSession
+from bti.db import init_db, make_engine, make_session_factory
+from bti.models import User, UserSession
 
 NOW = 1_797_000_000
 PW = "correct-horse-battery"
@@ -218,7 +218,7 @@ def test_cookie_secure_flag():
 
 
 def test_cli_set_password(monkeypatch, tmp_path, capsys):
-    from bot import cli
+    from bti import cli
     url = f"sqlite:///{tmp_path}/cli.db"
     monkeypatch.setattr(cli, "get_env", lambda: type("E", (), {"database_url": url})())
     pws = iter([PW, PW])
@@ -245,7 +245,7 @@ def test_old_failures_expire_after_window(session):
 
 
 def test_ip_limiter_blocks_then_expires():
-    from bot.auth import IpLimiter
+    from bti.auth import IpLimiter
     lim = IpLimiter()
     for i in range(4):
         assert not lim.blocked("1.2.3.4", NOW + i)
@@ -262,7 +262,7 @@ def test_ip_limiter_blocks_then_expires():
 
 def test_single_ip_can_never_lock_the_account(session):
     """IP limit (4) and account limit (5) share the window: a lone attacker hits the IP wall first."""
-    from bot.auth import IpLimiter
+    from bti.auth import IpLimiter
     set_password(session, "owner", PW, NOW)
     lim, ip = IpLimiter(), "6.6.6.6"
     t = NOW
@@ -282,8 +282,8 @@ def test_parallel_bad_logins_from_one_ip_cannot_lock_account(tmp_path):
     """Reviewer case: 8 simultaneous wrong guesses from one IP all pass an outside check; the check
     inside the login lock must stop them at 4."""
     from concurrent.futures import ThreadPoolExecutor
-    from bot.auth import IpLimiter, IpLocked
-    from bot.db import init_db, make_engine, make_session_factory
+    from bti.auth import IpLimiter, IpLocked
+    from bti.db import init_db, make_engine, make_session_factory
     engine = make_engine(f"sqlite:///{tmp_path / 'p.db'}", connect_args={"check_same_thread": False})
     init_db(engine)
     sf = make_session_factory(engine)

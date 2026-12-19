@@ -2,7 +2,7 @@
 
 Menjalankan aplikasi di Mac sendiri dengan MySQL lokal. Ada dua cara menjalankan (Tahap 6):
 
-- **A. Manual di terminal** (`caffeinate -is .venv/bin/python -m bot`): sederhana, berhenti saat terminal ditutup.
+- **A. Manual di terminal** (`caffeinate -is .venv/bin/python -m bti`): sederhana, berhenti saat terminal ditutup.
 - **B. Layanan launchd**: auto-start saat login, auto-restart bila crash, Mac tidak tidur selama aplikasi jalan.
 
 Padanan lokal dari [`deploy-vps.md`](deploy-vps.md): launchd menggantikan systemd, dan tidak perlu reverse proxy karena halaman hanya dibuka dari Mac ini. Semua langkah memakai `scripts/local.sh` dari folder project (`scripts/local.sh help` menampilkan daftar perintah).
@@ -104,7 +104,7 @@ Meminta **password root MySQL** (diketik di terminal, tidak tersimpan), membuat 
 Agent memverifikasi:
 
 ```bash
-.venv/bin/python -c "from sqlalchemy import create_engine, inspect; from bot.config import get_env; print(sorted(inspect(create_engine(get_env().database_url)).get_table_names()))"
+.venv/bin/python -c "from sqlalchemy import create_engine, inspect; from bti.config import get_env; print(sorted(inspect(create_engine(get_env().database_url)).get_table_names()))"
 ```
 
 Harus berisi antara lain `settings`, `bot_state`, `users`, `user_sessions`, `market_candles`, dan `alembic_version`.
@@ -114,13 +114,13 @@ Harus berisi antara lain `settings`, `bot_state`, `users`, `user_sessions`, `mar
 ## Tahap 5: Akun Login (pemilik)
 
 ```bash
-.venv/bin/python -m bot.cli set-password --username admin
+.venv/bin/python -m bti.cli set-password --username admin
 ```
 
 Password diketik di terminal (tidak tampil). Ulangi perintah yang sama untuk mengganti password. Untuk akun tes lokal, `.venv/bin/python scripts/seed_dev.py` membuat user `dev`; passwordnya ada di `scripts/seed_dev.py` (tidak ditulis di sini). Agent memverifikasi:
 
 ```bash
-.venv/bin/python -c "from sqlalchemy import create_engine, text; from bot.config import get_env; e=create_engine(get_env().database_url); print([r[0] for r in e.connect().execute(text('select username from users'))])"
+.venv/bin/python -c "from sqlalchemy import create_engine, text; from bti.config import get_env; e=create_engine(get_env().database_url); print([r[0] for r in e.connect().execute(text('select username from users'))])"
 ```
 
 ---
@@ -132,10 +132,10 @@ Migrasi database jalan otomatis saat aplikasi start.
 ### A. Manual di terminal
 
 ```bash
-caffeinate -is .venv/bin/python -m bot
+caffeinate -is .venv/bin/python -m bti
 ```
 
-Log tampil di terminal; **Ctrl+C** untuk berhenti. Tab terminal harus tetap terbuka; aplikasi tidak restart sendiri bila crash. Setelah mengubah `.env`: Ctrl+C lalu jalankan lagi. Bila sudah memakai aplikasi Caffeine, cukup `.venv/bin/python -m bot`.
+Log tampil di terminal; **Ctrl+C** untuk berhenti. Tab terminal harus tetap terbuka; aplikasi tidak restart sendiri bila crash. Setelah mengubah `.env`: Ctrl+C lalu jalankan lagi. Bila sudah memakai aplikasi Caffeine, cukup `.venv/bin/python -m bti`.
 
 Untuk agent: jalankan di tab terminal pemilik (bukan perintah yang ditunggu sampai selesai), lalu verifikasi dengan Tahap 7.
 

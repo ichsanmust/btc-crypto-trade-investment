@@ -1,6 +1,6 @@
 import pytest
 
-from bot.settings_store import AppSettings, get_state, load_settings, public_settings, save_settings, set_state
+from bti.settings_store import AppSettings, get_state, load_settings, public_settings, save_settings, set_state
 
 TOKEN = "123456789:AAH-SECRET-TOKEN-abcdefghijklmnop"
 

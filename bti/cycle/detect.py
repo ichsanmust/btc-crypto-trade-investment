@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 
-from bot.market.types import Candle
+from bti.market.types import Candle
 
 DAY = 86400
 WEEK = 7 * DAY
@@ -89,7 +89,7 @@ def _cross_up(closes, sma, i) -> bool:
 
 def _dcl_points(daily: list[Candle]) -> list[tuple[int, int | None]]:
     """(low index, confirm index) per DCL. The day-by-day replay lives in signals.replay_dcl."""
-    from bot.cycle.signals import replay_dcl
+    from bti.cycle.signals import replay_dcl
     return replay_dcl(daily).pts
 
 
@@ -258,7 +258,7 @@ def cycle_state(daily: list[Candle], now: int) -> dict:
     wcls = detect_wcl(dcls, daily[-1].time, daily)
     state["dcl"] = [asdict(x) for x in dcls]
     state["wcl"] = [asdict(x) for x in wcls]
-    from bot.cycle.signals import replay_dcl, signal_stats, swing_signals, warning_zones
+    from bti.cycle.signals import replay_dcl, signal_stats, swing_signals, warning_zones
     rep = replay_dcl(daily)
     state["signals"] = swing_signals(daily, rep, phase_at)
     state["signal_stats"] = signal_stats(state["signals"])

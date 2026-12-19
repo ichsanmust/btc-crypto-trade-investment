@@ -18,8 +18,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from bot.cycle.detect import DCL_MIN_DAYS, FIRST_DCL_DAYS, _argmin, _cross_up, _sma
-from bot.market.types import Candle
+from bti.cycle.detect import DCL_MIN_DAYS, FIRST_DCL_DAYS, _argmin, _cross_up, _sma
+from bti.market.types import Candle
 
 SHORT_STOP = 1.05   # short stop = DCL low x 1.05
 FEE_PCT = 0.1       # round trip, % of the entry; only in the summary

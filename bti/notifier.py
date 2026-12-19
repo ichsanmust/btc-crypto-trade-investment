@@ -41,7 +41,7 @@ class Notifier:
 
 def settings_creds(sf) -> Callable[[], tuple[str, str]]:
     def creds() -> tuple[str, str]:
-        from bot.settings_store import load_settings
+        from bti.settings_store import load_settings
 
         with sf() as s:
             st = load_settings(s)

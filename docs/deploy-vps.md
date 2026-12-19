@@ -28,7 +28,7 @@ VPS yang sudah menjalankan app lain (mis. btc-ai-bot di port 8000)? Pakai [`depl
 
 ## Aturan Arsitektur (wajib)
 
-1. **Satu worker.** Aplikasi menjalankan loop in-memory (harga, sinkronisasi candle Cycle); `python -m bot` sudah memakai `workers=1`. Jangan menjalankan lebih dari satu proses.
+1. **Satu worker.** Aplikasi menjalankan loop in-memory (harga, sinkronisasi candle Cycle); `python -m bti` sudah memakai `workers=1`. Jangan menjalankan lebih dari satu proses.
 2. **Bind lokal saja.** Aplikasi listen di `127.0.0.1:8002` di belakang Caddy. Jangan buka port 8002 atau 3306 ke publik. Uvicorn memakai `proxy_headers` dengan `forwarded_allow_ips=127.0.0.1`.
 3. **Rahasia hanya di `.env`** (chmod 600): `DATABASE_URL`. Token dan chat id Telegram disimpan di database lewat halaman Setting. Tidak ditulis ke log atau respons API.
 4. **`COOKIE_SECURE=true`** karena diakses lewat HTTPS.
@@ -132,7 +132,7 @@ Cek tanpa membuka rahasia (nama variabel dan daftar tabel saja):
 
 ```bash
 sudo grep -oE '^[A-Z_]+=' /opt/btc-trade-investment/.env | tr '\n' ' '; echo
-cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -c "from sqlalchemy import create_engine, inspect; from bot.config import get_env; print(sorted(inspect(create_engine(get_env().database_url)).get_table_names()))"
+cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -c "from sqlalchemy import create_engine, inspect; from bti.config import get_env; print(sorted(inspect(create_engine(get_env().database_url)).get_table_names()))"
 ```
 
 Skema dibuat oleh migrasi Alembic; tidak ada file SQL untuk diimpor. `.env` hanya berisi `DATABASE_URL`, `APP_HOST`, `APP_PORT`, `COOKIE_SECURE`.
@@ -146,13 +146,13 @@ Skema dibuat oleh migrasi Alembic; tidak ada file SQL untuk diimpor. `.env` hany
 Password diketik interaktif dan tidak boleh lewat agent. Pemilik menjalankan sendiri di sesi SSH:
 
 ```bash
-sudo -u btcti /opt/btc-trade-investment/.venv/bin/python -m bot.cli set-password --username admin
+sudo -u btcti /opt/btc-trade-investment/.venv/bin/python -m bti.cli set-password --username admin
 ```
 
 Agent cukup mengecek user sudah ada:
 
 ```bash
-cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -c "from sqlalchemy import create_engine, text; from bot.config import get_env; e=create_engine(get_env().database_url); print([r[0] for r in e.connect().execute(text('select username from users'))])"
+cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -c "from sqlalchemy import create_engine, text; from bti.config import get_env; e=create_engine(get_env().database_url); print([r[0] for r in e.connect().execute(text('select username from users'))])"
 ```
 
 ---

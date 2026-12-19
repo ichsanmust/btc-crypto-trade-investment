@@ -78,7 +78,7 @@ cmd_install() {
     <string>-s</string>
     <string>$PY</string>
     <string>-m</string>
-    <string>bot</string>
+    <string>bti</string>
   </array>
   <key>WorkingDirectory</key><string>$ROOT</string>
   <key>RunAtLoad</key><true/>

@@ -8,7 +8,7 @@ import time
 import anyio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from bot.auth import COOKIE_NAME, _netloc, user_for_token
+from bti.auth import COOKIE_NAME, _netloc, user_for_token
 
 log = logging.getLogger(__name__)
 

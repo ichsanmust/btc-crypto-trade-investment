@@ -29,12 +29,12 @@ scripts/local.sh env
 scripts/local.sh db
 
 # 4. Akun login: pilih salah satu
-.venv/bin/python -m bot.cli set-password --username admin
+.venv/bin/python -m bti.cli set-password --username admin
 #   atau akun tes lokal (lihat scripts/seed_dev.py)
 .venv/bin/python scripts/seed_dev.py
 
 # 5. Jalankan
-.venv/bin/python -m bot
+.venv/bin/python -m bti
 ```
 
 Buka **http://127.0.0.1:8002**, login, lalu lihat halaman Cycle. Saat start pertama, data harian dari 2017 diambil dari Binance dan butuh 1–2 menit.
