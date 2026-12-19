@@ -762,6 +762,10 @@ $("layers").addEventListener("click", (e) => {
 });
 
 // ---- boot -------------------------------------------------------------------------------
+$("fit").addEventListener("click", () => {
+  chart.priceScale("right").applyOptions({ autoScale: true });
+  chart.timeScale().fitContent();
+});
 $("tf").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-tf]");
   if (b && b.dataset.tf !== view.tf) setTf(b.dataset.tf);

@@ -400,6 +400,7 @@ th.r, td.r { text-align: right; }
 .pill:active { transform: scale(0.97); }
 .pill.on { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 700; }
 .pills .pill-reset { margin-left: auto; }
+.pill.pill-fit { margin-left: 8px; }
 @media (max-width: 767px) { .pill { min-height: 38px; padding: 0 15px; } }
 
 /* Custom styled native dropdown & date picker */
@@ -1282,6 +1283,7 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.74); }
 .spot-meta-item b.down { color: var(--down-text); }
 .spot-chart { height: 480px; }
 .spot-dash { display: inline-block; width: 18px; border-top: 2px dashed var(--action); vertical-align: 3px; margin-right: 4px; }
+.spot-dash.sim { border-top: 2px dotted var(--accent); }
 .spot .legend-wib { margin-left: auto; }
 .spot-tip-tx + .spot-tip-tx { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .chart-tip .tip-who.buy { color: var(--accent); }

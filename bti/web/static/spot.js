@@ -16,7 +16,7 @@ const stored = (k, ok, d) => { const v = localStorage.getItem(KEY[k]); return ok
 const st = {
   tf: stored("tf", Object.keys(STEP), "1D"), mode: stored("mode", ["candle", "line"], "candle"),
   quote: stored("quote", ["IDR", "USDT"], "IDR"), per: Number(stored("per", ["10", "25", "50"], "10")),
-  side: "", page: 1, summary: null, chart: null, txs: [], token: 0, series: null, avgLine: null,
+  side: "", page: 1, summary: null, chart: null, txs: [], token: 0, series: null, avgLine: null, simLine: null, simAvg: null,
   groups: [], pinned: null, dcaPrice: false,
 };
 
@@ -120,6 +120,7 @@ function priceFmt() {
 function buildSeries() {
   if (st.series) chart.removeSeries(st.series);
   st.avgLine = null;
+  st.simLine = null;
   const pf = { type: "price", ...priceFmt() };
   st.series = st.mode === "line"
     ? chart.addLineSeries({ color: C.accent, lineWidth: 2, priceFormat: pf })
@@ -148,6 +149,7 @@ function renderChart(keep) {
     st.avgLine = st.series.createPriceLine({ price: c.avg_buy_price, color: C.action, lineWidth: 1,
       lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true, title: "Avg buy" });
   }
+  drawSimLine();
   if (range) chart.timeScale().setVisibleLogicalRange(range);
   else if (cs.length) {
     const n = cs.length;
@@ -321,6 +323,25 @@ function reloadAll() {
 }
 
 // ---- DCA simulation ------------------------------------------------------------------------------
+function drawSimLine() {
+  // Simulated avg buy (IDR, from renderDca) as a dotted line on the chart, in the chart's quote.
+  if (st.simLine && st.series) st.series.removePriceLine(st.simLine);
+  st.simLine = null;
+  const rate = st.chart && st.chart.usdt_idr;
+  const p = st.simAvg == null ? null : st.quote === "USDT" ? (rate ? st.simAvg / rate : null) : st.simAvg;
+  if (p && st.series) {
+    st.simLine = st.series.createPriceLine({ price: p, color: C.accent, lineWidth: 1,
+      lineStyle: LWC.LineStyle.Dotted, axisLabelVisible: true, title: "Avg simulasi" });
+  }
+  $("leg-sim").hidden = !st.simLine;
+}
+
+function setSimAvg(v) {
+  if (v === st.simAvg) return;
+  st.simAvg = v;
+  drawSimLine();
+}
+
 function renderDca() {
   const s = st.summary;
   if (!s) return;
@@ -332,12 +353,14 @@ function renderDca() {
   if (!(nominal > 0 && price > 0)) {
     out.replaceChildren(cell("Avg buy sekarang", rp(s.avg_buy_idr), `${btc(s.held_qty)} BTC dipegang`),
       el("div", { class: "spot-dca-hint", text: "Isi nominal dan harga untuk melihat avg buy baru." }));
+    setSimAvg(null);
     return;
   }
   const addQty = nominal / price;
   const total = s.held_qty + addQty;
   const avg = (s.cost_basis_idr + nominal) / total;
   const chg = s.avg_buy_idr ? (avg / s.avg_buy_idr - 1) * 100 : null;
+  setSimAvg(avg);
   out.replaceChildren(
     cell("Avg buy baru", rp(avg), s.avg_buy_idr ? `sebelumnya ${rp(s.avg_buy_idr)}` : "belum ada posisi"),
     cell("BTC total setelah beli", btc(total), `+${btc(addQty)} BTC`),
@@ -548,6 +571,10 @@ function pick(group, attr, apply) {
   });
 }
 
+$("fit").addEventListener("click", () => {
+  chart.priceScale("right").applyOptions({ autoScale: true });
+  chart.timeScale().fitContent();
+});
 pick("tf", "tf", (v) => { if (v === st.tf) return; st.tf = v; localStorage.setItem(KEY.tf, v); st.pinned = null; hideTip(); loadChart(false); });
 pick("mode", "mode", (v) => {
   if (v === st.mode) return;
