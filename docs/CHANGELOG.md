@@ -28,6 +28,7 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-19
 
 ### Fitur
+- `(commit ini)` Chart Spot diperbarui tiap 10 detik seperti Cycle (sebelumnya 20 detik; cache Indodax di server 5 detik), dengan info di legenda seperti Cycle: "live · harga · diperbarui tiap 10 detik", atau "live terputus, menampilkan data terakhir" bila gagal. Deploy: belum
 - `(commit ini)` Aplikasi hanya memakai MySQL: opsi SQLite dihapus, `DATABASE_URL` wajib diisi dengan URL `mysql+pymysql://`; tanpa itu aplikasi, CLI, dan migrasi berhenti dengan pesan contoh URL (nilai URL tidak ditampilkan). Test tetap memakai SQLite in-memory. Deploy: belum
 - `b626fb3` Halaman Spot: tombol Hapus di riwayat berwarna merah, popup konfirmasi hapus dirapikan (ringkasan transaksi, daftar detail, peringatan, tombol Batal/Ya hapus sama lebar, fokus awal di Batal), dan tabel riwayat muat di kartu (waktu dua baris). Deploy: belum
 - `(commit ini)` Tombol **Auto fit** di sebelah timeframe pada chart Cycle dan Spot (tampilkan semua candle yang dimuat dan skala harga otomatis). Di halaman Spot, simulasi DCA langsung menggambar garis titik-titik **Avg simulasi** di chart (IDR atau USDT) dan hilang saat Reset. Deploy: belum

@@ -1,6 +1,6 @@
 import httpx
 
-from bti.spot.indodax import Indodax
+from bti.spot.indodax import CANDLES_TTL, TICKER_TTL, Indodax
 
 
 class Clock:
@@ -38,7 +38,7 @@ async def test_ticker_cache_ttl():
 
     ix = make(handler, clock)
     await ix.ticker()
-    clock.t += 14
+    clock.t += TICKER_TTL - 1
     await ix.ticker()
     assert len(calls) == 1
     clock.t += 2
@@ -108,7 +108,7 @@ async def test_candles_cache():
 
     ix = make(handler, clock)
     await ix.candles()
-    clock.t += 19
+    clock.t += CANDLES_TTL - 1
     await ix.candles()
     assert len(calls) == 1
     clock.t += 2

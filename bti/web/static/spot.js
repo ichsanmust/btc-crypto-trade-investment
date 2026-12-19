@@ -8,7 +8,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const STEP = { "1": 60, "15": 900, "30": 1800, "60": 3600, "240": 14400, "1D": 86400, "3D": 259200, "1W": 604800 };
 const KEY = { tf: "btcti.spot.tf", mode: "btcti.spot.mode", quote: "btcti.spot.quote", per: "btcti.spot.per" };
-const LIVE_MS = 20000;
+const LIVE_MS = 10000;   // same cadence as the Cycle page
 const VISIBLE_BARS = 150;
 
 const $ = (id) => document.getElementById(id);
@@ -277,6 +277,13 @@ chart.subscribeCrosshairMove(schedule);
 new ResizeObserver(schedule).observe($("chart"));
 
 // ---- data loading ------------------------------------------------------------------------------
+function setLiveNote(r) {
+  // Same wording as the Cycle page legend.
+  const p = r && r.live_price;
+  $("live-note").textContent = r == null ? "live terputus, menampilkan data terakhir"
+    : p ? `live · ${st.quote === "USDT" ? `${fmtNum(p, 2)} USDT` : rp(p)} · diperbarui tiap ${LIVE_MS / 1000} detik` : "";
+}
+
 async function loadChart(keep) {
   const token = ++st.token;
   if (!keep) setLoader("Memuat chart…", true);
@@ -284,6 +291,7 @@ async function loadChart(keep) {
     const r = await api(`/api/spot/chart?tf=${encodeURIComponent(st.tf)}&quote=${st.quote}`);
     if (token !== st.token) return;
     st.chart = r;
+    setLiveNote(r);
     if (r.candles.length) { setLoader(null); renderChart(keep); }
     else {
       if (st.series) st.series.setData([]);
@@ -292,7 +300,9 @@ async function loadChart(keep) {
       setLoader("Data candle Indodax belum tersedia. Coba lagi sebentar.", false);
     }
   } catch (e) {
-    if (token === st.token && !keep) setLoader(`Gagal memuat chart: ${e.message || e}`, false);
+    if (token !== st.token) return;
+    if (st.chart) setLiveNote(null);
+    if (!keep) setLoader(`Gagal memuat chart: ${e.message || e}`, false);
   }
 }
 
