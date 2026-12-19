@@ -198,3 +198,71 @@ def test_main_runs_uvicorn_single_worker_on_8002(monkeypatch, tmp_path):
     monkeypatch.setattr(m, "get_env", lambda: Env(_env_file=None, database_url=f"sqlite:///{tmp_path / 'a.db'}"))
     m.main()
     assert seen["workers"] == 1 and seen["port"] == 8002
+
+
+def test_security_headers_on_pages_and_api(rig):
+    for path in ("/login", "/api/health", "/static/app.css"):
+        h = rig.client.get(path).headers
+        assert h["x-frame-options"] == "DENY"
+        assert h["x-content-type-options"] == "nosniff"
+        assert h["referrer-policy"] == "same-origin"
+        csp = h["content-security-policy"]
+        assert "frame-ancestors 'none'" in csp and "script-src 'self'" in csp
+        assert "ws://testserver wss://testserver" in csp
+        assert "strict-transport-security" not in h      # COOKIE_SECURE=false: plain HTTP
+
+
+def test_hsts_only_with_cookie_secure(sf):
+    env = Env(_env_file=None, cookie_secure=True, **SECRETS)
+    c = TestClient(create_app(sf, EventHub(), env), base_url="http://testserver")
+    assert c.get("/login").headers["strict-transport-security"] == "max-age=31536000"
+
+
+def test_csp_host_is_sanitized(rig):
+    csp = rig.client.get("/login", headers={"Host": "evil;script-src *"}).headers["content-security-policy"]
+    assert "script-src *" not in csp and "evilscript-src" in csp
+
+
+def test_login_page_has_no_inline_script():
+    html = open("bot/web/static/login.html").read()
+    assert '<script type="module" src="/static/login.js"></script>' in html
+    assert html.count("<script") == 1
+
+
+def test_login_ip_limit_returns_429_before_password_check(rig):
+    c = rig.client
+    for _ in range(4):
+        assert c.post("/api/login", json={"username": "owner", "password": "bad"}, headers=ORIGIN).status_code == 401
+    r = c.post("/api/login", json={"username": "owner", "password": PW}, headers=ORIGIN)
+    assert r.status_code == 429 and "alamat ini" in r.json()["detail"]
+    with rig.app.state.session_factory() as s:
+        from bot.models import User
+        assert s.query(User).one().locked_until is None   # account itself not locked
+
+
+def test_password_change_counts_toward_ip_limit(rig):
+    c = rig.client
+    login(c)
+    for _ in range(4):
+        assert c.post("/api/password", json={"old": "bad", "new": "another-long-pass"}, headers=ORIGIN).status_code == 400
+    assert c.post("/api/password", json={"old": PW, "new": "another-long-pass"}, headers=ORIGIN).status_code == 429
+
+
+def test_successful_login_clears_ip_failures(rig):
+    c = rig.client
+    for _ in range(3):
+        c.post("/api/login", json={"username": "owner", "password": "bad"}, headers=ORIGIN)
+    login(c)
+    for _ in range(3):
+        assert c.post("/api/login", json={"username": "owner", "password": "bad"}, headers=ORIGIN).status_code == 401
+
+
+def test_client_ip_groups_ipv6_by_64():
+    from types import SimpleNamespace
+    from bot.web.api import _client_ip
+    ip = lambda h: _client_ip(SimpleNamespace(client=SimpleNamespace(host=h)))
+    assert ip("2001:db8:1:2:aaaa::1") == ip("2001:db8:1:2:ffff::9") == "2001:db8:1:2::/64"
+    assert ip("2001:db8:1:3::1") != ip("2001:db8:1:2::1")
+    assert ip("203.0.113.7") == "203.0.113.7"
+    assert ip("::ffff:203.0.113.7") == "203.0.113.7"
+    assert ip("testclient") == "testclient"

@@ -25,6 +25,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     failed_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    last_failed_ts: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # failures decay after LOCK_SECONDS
 
 
 class UserSession(Base):

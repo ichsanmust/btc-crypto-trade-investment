@@ -30,7 +30,7 @@ cmd_venv() {
     pybin="$(find_python)" || { echo "Butuh Python 3.11+ (python3 bawaan macOS 3.9 terlalu lama). Pasang dari python.org atau 'brew install python@3.12', lalu ulangi (atau PYTHON=/path/python3.12 scripts/local.sh venv)."; exit 1; }
     "$pybin" -m venv "$ROOT/.venv"
   fi
-  "$PY" -m pip install -q -r "$ROOT/requirements.txt"
+  "$PY" -m pip install -q -r "$ROOT/requirements-dev.txt"
   echo "venv siap: $PY"
 }
 
@@ -64,6 +64,7 @@ SQL
 
 cmd_install() {
   mkdir -p "$LOG_DIR" "$(dirname "$PLIST")"
+  chmod 700 "$ROOT/data"   # database SQLite dan log hanya bisa dibaca pemilik
   cat > "$PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -124,7 +125,7 @@ cmd_rotate() {
 
 cmd_help() {
   cat <<'H'
-scripts/local.sh venv       buat .venv + install requirements
+scripts/local.sh venv       buat .venv + install requirements-dev (termasuk pytest)
 scripts/local.sh env        buat .env (password DB acak), tidak menimpa
 scripts/local.sh db         buat database+user MySQL (minta password root) lalu migrasi
 scripts/local.sh install    pasang layanan launchd (auto-start saat login, auto-restart, caffeinate)

@@ -19,7 +19,8 @@ COOKIE_NAME = "btcti_session"  # differs from the old bot: localhost cookies ign
 ITERATIONS = 390_000
 MIN_PASSWORD_LEN = 10
 MAX_FAILURES = 5
-LOCK_SECONDS = 300
+MAX_IP_FAILURES = 4   # < MAX_FAILURES: one IP alone can never lock the owner's account
+LOCK_SECONDS = 300    # lock length and failure window, for both the account and the IP
 SESSION_SECONDS = 7 * 86400
 _ALGO = "pbkdf2_sha256"
 _UNSAFE_METHODS = {"POST", "PUT", "DELETE", "PATCH"}
@@ -31,6 +32,10 @@ class LoginFailed(Exception):
 
 class LoginLocked(Exception):
     """Too many failures; login is locked until `locked_until`."""
+
+
+class IpLocked(Exception):
+    """Too many failures from this client IP (IpLimiter)."""
 
 
 def _b64(raw: bytes) -> str:
@@ -102,12 +107,25 @@ def set_password(session: Session, username: str, pw: str, now: int) -> None:
     session.commit()
 
 
-def login(session: Session, username: str, pw: str, now: int) -> str:
+def login(session: Session, username: str, pw: str, now: int,
+          limiter: "IpLimiter | None" = None, ip: str = "") -> str:
     """Returns the plaintext session token. Holds a process-wide lock for its whole
     duration (~0.3s of PBKDF2), so the HTTP route calling it MUST be a sync `def`
-    (run in the threadpool), never `async def`, or it would block the event loop."""
+    (run in the threadpool), never `async def`, or it would block the event loop.
+    The IP check and the IP failure count happen inside the same lock, so parallel
+    requests from one IP cannot all pass the check before any failure is counted."""
     with _LOGIN_LOCK:
-        return _login(session, username, pw, now)
+        if limiter is not None and limiter.blocked(ip, now):
+            raise IpLocked()
+        try:
+            token = _login(session, username, pw, now)
+        except LoginFailed:
+            if limiter is not None:
+                limiter.fail(ip, now)
+            raise
+        if limiter is not None:
+            limiter.clear(ip)
+        return token
 
 
 def _login(session: Session, username: str, pw: str, now: int) -> str:
@@ -120,8 +138,11 @@ def _login(session: Session, username: str, pw: str, now: int) -> str:
             raise LoginLocked()
         user.locked_until = None
         user.failed_count = 0
+    if user.last_failed_ts is not None and now - user.last_failed_ts >= LOCK_SECONDS:
+        user.failed_count = 0   # old failures expire, same window as the per-IP limiter
     if not verify_password(pw, user.password_hash):
         user.failed_count += 1
+        user.last_failed_ts = now
         if user.failed_count >= MAX_FAILURES:
             user.locked_until = now + LOCK_SECONDS
         session.commit()
@@ -151,7 +172,22 @@ def logout(session: Session, token: str) -> None:
 
 
 def change_password(session: Session, user: User, old: str, new: str, now: int,
-                    keep_token: str | None) -> None:
+                    keep_token: str | None, limiter: "IpLimiter | None" = None, ip: str = "") -> None:
+    """Same lock and IP accounting as login(); sync callers only."""
+    with _LOGIN_LOCK:
+        if limiter is not None and limiter.blocked(ip, now):
+            raise IpLocked()
+        try:
+            _change_password(session, user, old, new, keep_token)
+        except LoginFailed:
+            if limiter is not None:
+                limiter.fail(ip, now)
+            raise
+        if limiter is not None:
+            limiter.clear(ip)
+
+
+def _change_password(session: Session, user: User, old: str, new: str, keep_token: str | None) -> None:
     # `user` may be detached (its request session closed): re-fetch and mutate ours.
     user = session.get(User, user.id)
     if not verify_password(old, user.password_hash):
@@ -160,6 +196,39 @@ def change_password(session: Session, user: User, old: str, new: str, now: int,
     user.password_hash = hash_password(new)
     _drop_sessions(session, user.id, _token_key(keep_token) if keep_token else None)
     session.commit()
+
+
+class IpLimiter:
+    """In-memory failed-attempt counter per client IP for /api/login and /api/password.
+    An IP is refused (before any PBKDF2) once it has MAX_IP_FAILURES failures with no gap of
+    LOCK_SECONDS between them, until LOCK_SECONDS after its last failure. The account lock uses the
+    same window with a higher threshold, so one IP can never lock the account. Resets on restart."""
+
+    MAX_TRACKED = 10_000
+
+    def __init__(self, max_failures: int = MAX_IP_FAILURES, window: int = LOCK_SECONDS):
+        self.max_failures = max_failures
+        self.window = window
+        self._lock = threading.Lock()
+        self._seen: dict[str, tuple[int, int]] = {}   # ip -> (failures, last failure ts)
+
+    def blocked(self, ip: str, now: int) -> bool:
+        with self._lock:
+            count, last = self._seen.get(ip, (0, 0))
+            return count >= self.max_failures and now - last < self.window
+
+    def fail(self, ip: str, now: int) -> None:
+        with self._lock:
+            count, last = self._seen.get(ip, (0, 0))
+            if now - last >= self.window:
+                count = 0
+            self._seen[ip] = (count + 1, now)
+            if len(self._seen) > self.MAX_TRACKED:
+                self._seen = {k: v for k, v in self._seen.items() if now - v[1] < self.window}
+
+    def clear(self, ip: str) -> None:
+        with self._lock:
+            self._seen.pop(ip, None)
 
 
 # --- FastAPI glue -----------------------------------------------------------

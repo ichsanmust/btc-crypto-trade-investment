@@ -10,12 +10,56 @@ from fastapi.responses import FileResponse, RedirectResponse
 
 from fastapi.staticfiles import StaticFiles
 
-from bot.auth import require_user
+from bot.auth import IpLimiter, require_user
 from bot.web import api, ws
 
 STATIC = Path(__file__).resolve().parent / "static"
 PAGES = {"/cycle": "cycle", "/settings": "settings"}
 APP_NAME = "BTC Crypto Trade and Investment"
+
+
+_BASE_HEADERS = [
+    (b"x-content-type-options", b"nosniff"),
+    (b"x-frame-options", b"DENY"),
+    (b"referrer-policy", b"same-origin"),
+    (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
+    (b"cross-origin-opener-policy", b"same-origin"),
+]
+HSTS = (b"strict-transport-security", b"max-age=31536000")
+
+
+def _csp(host: str) -> bytes:
+    """Same-origin only. Inline styles are allowed (the chart library and page JS set style attributes);
+    scripts are not. The WebSocket hosts are spelled out for browsers whose 'self' skips ws:/wss:."""
+    return ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            f"connect-src 'self' ws://{host} wss://{host}; object-src 'none'; base-uri 'none'; "
+            "form-action 'self'; frame-ancestors 'none'").encode("latin-1")
+
+
+class SecurityHeaders:
+    """Pure ASGI middleware: adds security headers to every HTTP response (spec: audit 2026-12-19).
+    HSTS only when COOKIE_SECURE=true, i.e. the site is served over HTTPS."""
+
+    def __init__(self, app, hsts: bool):
+        self.app = app
+        self.hsts = hsts
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        host = next((v.decode("latin-1") for k, v in scope["headers"] if k == b"host"), "")
+        host = "".join(ch for ch in host if ch.isalnum() or ch in ".-:[]")  # never echo junk into CSP
+        extra = [*_BASE_HEADERS, (b"content-security-policy", _csp(host))]
+        if self.hsts:
+            extra.append(HSTS)
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                names = {k.lower() for k, _ in message.get("headers", [])}
+                message["headers"] = list(message.get("headers", [])) + [h for h in extra if h[0] not in names]
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
 
 
 def _page_route(name: str):
@@ -47,6 +91,7 @@ def create_app(session_factory, hub, env, price=None, cycle=None) -> FastAPI:
     app.state.price = price
     app.state.cycle = cycle
     app.state.env = env
+    app.state.login_limiter = IpLimiter()  # failed /api/login and /api/password per client IP
     app.state.diag_last = {}  # connection-test cooldowns (Setting page)
 
     app.add_api_route("/", _home, methods=["GET"], include_in_schema=False, dependencies=[Depends(require_user)])
@@ -57,4 +102,5 @@ def create_app(session_factory, hub, env, price=None, cycle=None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC, check_dir=False), name="static")
     app.include_router(api.router)
     app.include_router(ws.router)
+    app.add_middleware(SecurityHeaders, hsts=env.cookie_secure)
     return app
