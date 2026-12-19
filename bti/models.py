@@ -1,4 +1,6 @@
-from sqlalchemy import BigInteger, Double, Integer, String, Text, UniqueConstraint
+from decimal import Decimal
+
+from sqlalchemy import BigInteger, Double, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from bti.db import Base
@@ -46,3 +48,19 @@ class MarketCandle(Base):
     low: Mapped[float] = mapped_column(Double)
     close: Mapped[float] = mapped_column(Double)
     volume: Mapped[float] = mapped_column(Double)
+
+
+class SpotTransaction(Base):
+    """Manual BTC spot buy/sell on Indodax (BTCIDR), in IDR. Info only: the app never places orders."""
+    __tablename__ = "spot_transactions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    side: Mapped[str] = mapped_column(String(4))  # BUY | SELL
+    executed_ts: Mapped[int] = mapped_column(BigInteger, index=True)  # unix s UTC
+    price_idr: Mapped[Decimal] = mapped_column(Numeric(24, 4))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(24, 10))  # BTC
+    total_idr: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    fee_idr: Mapped[Decimal] = mapped_column(Numeric(20, 2), default=Decimal("0"))
+    exchange: Mapped[str] = mapped_column(String(32), default="INDODAX")
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_ts: Mapped[int] = mapped_column(BigInteger)
+    updated_ts: Mapped[int] = mapped_column(BigInteger)

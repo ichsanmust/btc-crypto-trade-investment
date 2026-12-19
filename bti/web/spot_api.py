@@ -1,0 +1,169 @@
+"""REST API of the Spot page (BTC spot on Indodax): ledger CRUD, summary, chart data and CSV export.
+Prices come from the public Indodax client on app.state.spot_market; nothing here places orders."""
+from __future__ import annotations
+
+import asyncio
+import csv
+import io
+from datetime import datetime, timedelta, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+
+from bti.auth import check_origin, require_user
+from bti.spot import store
+from bti.spot.calc import LedgerError, ordered, summarize
+
+router = APIRouter(prefix="/api/spot")
+authed = [Depends(require_user)]
+mutating = [Depends(require_user), Depends(check_origin)]
+WIB = timedelta(hours=7)
+NOT_FOUND = "Transaksi tidak ditemukan."
+
+
+class TxCreate(BaseModel):
+    side: Literal["BUY", "SELL"] = "BUY"
+    executed_at: datetime
+    price_idr: float = Field(gt=0)
+    quantity: float | None = Field(default=None, gt=0)
+    total_idr: float | None = Field(default=None, gt=0)
+    fee_idr: float = Field(default=0.0, ge=0)
+    exchange: str = Field(default="INDODAX", max_length=32)
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class TxUpdate(BaseModel):
+    side: Literal["BUY", "SELL"] | None = None
+    executed_at: datetime | None = None
+    price_idr: float | None = Field(default=None, gt=0)
+    quantity: float | None = Field(default=None, gt=0)
+    total_idr: float | None = Field(default=None, gt=0)
+    fee_idr: float | None = Field(default=None, ge=0)
+    exchange: str | None = Field(default=None, max_length=32)
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+def _ts(dt: datetime) -> int:
+    return int((dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp())
+
+
+def _out(r) -> dict:
+    return {
+        "id": r.id, "side": r.side, "executed_ts": r.executed_ts, "price_idr": float(r.price_idr),
+        "quantity": float(r.quantity), "total_idr": float(r.total_idr), "fee_idr": float(r.fee_idr or 0),
+        "exchange": r.exchange, "notes": r.notes, "created_ts": r.created_ts, "updated_ts": r.updated_ts,
+    }
+
+
+def _db(request: Request):
+    return request.app.state.session_factory()
+
+
+def _guard(fn):
+    """Run a store call, turning its errors into 422 answers."""
+    try:
+        return fn()
+    except store.TxError as e:
+        raise HTTPException(422, str(e))
+    except LedgerError as e:
+        raise HTTPException(422, f"Ditolak: {e}")
+
+
+@router.get("/transactions", dependencies=authed)
+async def list_transactions(request: Request, side: Literal["BUY", "SELL"] | None = None):
+    def run():
+        with _db(request) as s:
+            return [_out(r) for r in store.list_tx(s, side)]
+    return await asyncio.to_thread(run)
+
+
+@router.post("/transactions", status_code=201, dependencies=mutating)
+async def create_transaction(request: Request, body: TxCreate):
+    def run():
+        with _db(request) as s:
+            return _out(store.create(
+                s, side=body.side, executed_ts=_ts(body.executed_at), price_idr=body.price_idr,
+                quantity=body.quantity, total_idr=body.total_idr, fee_idr=body.fee_idr,
+                exchange=body.exchange, notes=body.notes))
+    return await asyncio.to_thread(_guard, run)
+
+
+@router.put("/transactions/{tx_id}", dependencies=mutating)
+async def update_transaction(request: Request, tx_id: int, body: TxUpdate):
+    def run():
+        with _db(request) as s:
+            row = store.update(
+                s, tx_id, side=body.side, executed_ts=_ts(body.executed_at) if body.executed_at else None,
+                price_idr=body.price_idr, quantity=body.quantity, total_idr=body.total_idr,
+                fee_idr=body.fee_idr, exchange=body.exchange, notes=body.notes)
+            return None if row is None else _out(row)
+    out = await asyncio.to_thread(_guard, run)
+    if out is None:
+        raise HTTPException(404, NOT_FOUND)
+    return out
+
+
+@router.delete("/transactions/{tx_id}", dependencies=mutating)
+async def delete_transaction(request: Request, tx_id: int):
+    def run():
+        with _db(request) as s:
+            return store.delete(s, tx_id)
+    if not await asyncio.to_thread(_guard, run):
+        raise HTTPException(404, NOT_FOUND)
+    return {"ok": True, "deleted_id": tx_id}
+
+
+def _all(request: Request) -> list:
+    with _db(request) as s:
+        return store.all_rows(s)
+
+
+@router.get("/summary", dependencies=authed)
+async def summary(request: Request):
+    rows = await asyncio.to_thread(_all, request)
+    btc, usdt = await request.app.state.spot_market.ticker()
+    return summarize(rows, btc, usdt).as_dict()
+
+
+@router.get("/chart", dependencies=authed)
+async def chart(request: Request, tf: str = "1D", quote: Literal["IDR", "USDT"] = "IDR",
+                days: int | None = Query(default=None, ge=1, le=3650)):
+    market = request.app.state.spot_market
+    rows = await asyncio.to_thread(_all, request)
+    candles = await market.candles(tf, quote, days)
+    btc, usdt = await market.ticker()
+    sm = summarize(rows, btc, usdt)
+    if quote == "USDT":
+        live = round(btc / usdt, 2) if btc and usdt else None
+        avg = sm.avg_buy_usdt
+    else:
+        live, avg = btc, sm.avg_buy_idr
+    if live is None and candles:
+        live = candles[-1]["close"]
+    return {"tf": tf, "quote": quote, "candles": candles, "live_price": live, "avg_buy_price": avg,
+            "usdt_idr": usdt, "transactions": [_out(r) for r in ordered(rows)]}
+
+
+@router.get("/transactions/export.csv", dependencies=authed)
+async def export_csv(request: Request):
+    def run():
+        with _db(request) as s:
+            return store.list_tx(s)
+    rows = await asyncio.to_thread(run)
+    buf = io.StringIO()
+    buf.write("\ufeff")
+    w = csv.writer(buf)
+    w.writerow(["id", "executed_at_wib", "side", "price_idr", "quantity", "total_idr", "fee_idr", "net_idr",
+                "exchange", "notes"])
+    for r in rows:
+        total, fee = float(r.total_idr), float(r.fee_idr or 0)
+        net = total + fee if r.side == "BUY" else total - fee
+        when = datetime.fromtimestamp(r.executed_ts, timezone.utc) + WIB
+        w.writerow([r.id, when.strftime("%Y-%m-%d %H:%M:%S"), r.side, f"{float(r.price_idr):.4f}",
+                    f"{float(r.quantity):.10f}", f"{total:.2f}", f"{fee:.2f}", f"{net:.2f}", r.exchange,
+                    r.notes or ""])
+    stamp = (datetime.now(timezone.utc) + WIB).strftime("%Y%m%d_%H%M")
+    return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="spot_btc_{stamp}.csv"'})

@@ -1,0 +1,200 @@
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from bti.config import Env
+from bti.events import EventHub
+from bti.spot.indodax import Indodax
+from bti.web.app import create_app
+from tests.test_web import ORIGIN, SECRETS, login, sf  # noqa: F401  (sf is a fixture)
+
+SUMMARIES = {"tickers": {"btc_idr": {"last": "1800000000"}, "usdt_idr": {"last": "18000"}}}
+T0 = 1767225600  # 2026-01-01T00:00:00Z
+
+
+def market_handler(req):
+    if req.url.path == "/api/summaries":
+        return httpx.Response(200, json=SUMMARIES)
+    sym = req.url.params["symbol"]
+    if sym == "BTCUSDT":
+        return httpx.Response(200, json=[])
+    return httpx.Response(200, json=[
+        {"Time": T0, "Open": 1.0e9, "High": 1.9e9, "Low": 0.9e9, "Close": 1.8e9, "Volume": 2},
+    ])
+
+
+@pytest.fixture
+def client(sf):  # noqa: F811
+    http = httpx.AsyncClient(transport=httpx.MockTransport(market_handler))
+    app = create_app(sf, EventHub(), Env(_env_file=None, **SECRETS), spot_market=Indodax(http=http))
+    return TestClient(app, base_url="http://testserver", follow_redirects=False)
+
+
+@pytest.fixture
+def c(client):
+    login(client)
+    return client
+
+
+def post(c, **kw):
+    body = {"side": "BUY", "executed_at": "2026-01-01T00:00:00Z", "price_idr": 1_000_000_000}
+    body.update(kw)
+    return c.post("/api/spot/transactions", json=body, headers=ORIGIN)
+
+
+def ledger(c):
+    """BUY 0.01 @1e9, BUY 0.01 @2e9, SELL 0.01 @2e9 (fee 20000)."""
+    a = post(c, total_idr=10_000_000).json()
+    b = post(c, executed_at="2026-01-02T00:00:00Z", price_idr=2_000_000_000, quantity=0.01).json()
+    s = post(c, side="SELL", executed_at="2026-01-03T00:00:00Z", price_idr=2_000_000_000, quantity=0.01,
+             fee_idr=20_000).json()
+    return a, b, s
+
+
+GETS = ["/api/spot/transactions", "/api/spot/summary", "/api/spot/chart", "/api/spot/transactions/export.csv"]
+
+
+def test_endpoints_need_login(client):
+    for path in GETS:
+        assert client.get(path).status_code == 401
+    assert client.post("/api/spot/transactions", json={}, headers=ORIGIN).status_code == 401
+    assert client.put("/api/spot/transactions/1", json={}, headers=ORIGIN).status_code == 401
+    assert client.delete("/api/spot/transactions/1", headers=ORIGIN).status_code == 401
+
+
+def test_mutations_need_origin(c):
+    body = {"executed_at": "2026-01-01T00:00:00Z", "price_idr": 1, "quantity": 1}
+    bad = {"Origin": "http://evil.example"}
+    for h in ({}, bad):
+        assert c.post("/api/spot/transactions", json=body, headers=h).status_code == 403
+        assert c.put("/api/spot/transactions/1", json={}, headers=h).status_code == 403
+        assert c.delete("/api/spot/transactions/1", headers=h).status_code == 403
+
+
+def test_create_derives_quantity_or_total(c):
+    r = post(c, total_idr=10_000_000)
+    assert r.status_code == 201
+    tx = r.json()
+    assert tx["quantity"] == 0.01 and tx["total_idr"] == 10_000_000 and tx["executed_ts"] == T0
+    assert tx["exchange"] == "INDODAX" and tx["fee_idr"] == 0 and tx["created_ts"] == tx["updated_ts"]
+    tx = post(c, quantity=0.5, price_idr=1_000_000, exchange=" indodax ", notes="  hi ").json()
+    assert tx["total_idr"] == 500_000 and tx["notes"] == "hi" and tx["exchange"] == "INDODAX"
+
+
+def test_naive_datetime_is_utc(c):
+    assert post(c, quantity=1, executed_at="2026-01-01T00:00:00").json()["executed_ts"] == T0
+    assert post(c, quantity=1, executed_at="2026-01-01T07:00:00+07:00").json()["executed_ts"] == T0
+
+
+def test_create_needs_quantity_or_total(c):
+    r = post(c)
+    assert r.status_code == 422 and "Isi salah satu" in r.json()["detail"]
+
+
+def test_sell_over_balance_rejected_on_create(c):
+    post(c, quantity=0.01)
+    r = post(c, side="SELL", executed_at="2026-01-02T00:00:00Z", quantity=0.02)
+    assert r.status_code == 422 and "melebihi saldo" in r.json()["detail"]
+    assert len(c.get("/api/spot/transactions").json()) == 1
+    # a SELL before any BUY is also over the balance
+    r = post(c, side="SELL", executed_at="2025-12-01T00:00:00Z", quantity=0.001)
+    assert r.status_code == 422
+
+
+def test_sell_over_balance_rejected_on_edit(c):
+    buy = post(c, quantity=0.01).json()
+    sell = post(c, side="SELL", executed_at="2026-01-02T00:00:00Z", quantity=0.01).json()
+    r = c.put(f"/api/spot/transactions/{sell['id']}", json={"quantity": 0.02}, headers=ORIGIN)
+    assert r.status_code == 422 and "melebihi saldo" in r.json()["detail"]
+    r = c.put(f"/api/spot/transactions/{sell['id']}", json={"executed_at": "2025-12-31T00:00:00Z"}, headers=ORIGIN)
+    assert r.status_code == 422
+    r = c.put(f"/api/spot/transactions/{buy['id']}", json={"quantity": 0.005}, headers=ORIGIN)
+    assert r.status_code == 422
+    assert c.get("/api/spot/transactions").json()[0]["quantity"] == 0.01
+
+
+def test_sell_over_balance_rejected_on_delete(c):
+    buy = post(c, quantity=0.01).json()
+    post(c, side="SELL", executed_at="2026-01-02T00:00:00Z", quantity=0.01)
+    r = c.delete(f"/api/spot/transactions/{buy['id']}", headers=ORIGIN)
+    assert r.status_code == 422 and "melebihi saldo" in r.json()["detail"]
+    assert len(c.get("/api/spot/transactions").json()) == 2
+
+
+def test_update_rules_and_delete(c):
+    tx = post(c, quantity=0.01, price_idr=1_000_000_000).json()
+    url = f"/api/spot/transactions/{tx['id']}"
+    r = c.put(url, json={"total_idr": 20_000_000}, headers=ORIGIN).json()
+    assert r["quantity"] == 0.02 and r["total_idr"] == 20_000_000
+    r = c.put(url, json={"price_idr": 500_000_000}, headers=ORIGIN).json()
+    assert r["quantity"] == 0.02 and r["total_idr"] == 10_000_000
+    r = c.put(url, json={"notes": "x", "fee_idr": 5}, headers=ORIGIN).json()
+    assert r["notes"] == "x" and r["fee_idr"] == 5 and r["total_idr"] == 10_000_000
+    assert c.put("/api/spot/transactions/999", json={"notes": "x"}, headers=ORIGIN).json()["detail"] == "Transaksi tidak ditemukan."
+    assert c.delete(url, headers=ORIGIN).json() == {"ok": True, "deleted_id": tx["id"]}
+    assert c.delete(url, headers=ORIGIN).status_code == 404
+
+
+def test_list_order_and_side_filter(c):
+    a, b, s = ledger(c)
+    ids = [t["id"] for t in c.get("/api/spot/transactions").json()]
+    assert ids == [s["id"], b["id"], a["id"]]
+    sells = c.get("/api/spot/transactions?side=SELL").json()
+    assert [t["id"] for t in sells] == [s["id"]]
+    assert c.get("/api/spot/transactions?side=BUY").json()[0]["id"] == b["id"]
+    assert c.get("/api/spot/transactions?side=X").status_code == 422
+
+
+def test_summary_numbers(c):
+    ledger(c)
+    d = c.get("/api/spot/summary").json()
+    assert d["held_qty"] == 0.01 and d["cost_basis_idr"] == 15_000_000
+    assert d["avg_buy_idr"] == 1_500_000_000 and d["avg_buy_usdt"] == round(1_500_000_000 / 18000, 4)
+    assert d["live_idr"] == 1_800_000_000 and d["current_value_idr"] == 18_000_000
+    assert d["floating_pnl_idr"] == 3_000_000
+    assert d["realized_pnl_idr"] == 4_980_000
+    assert d["total_pnl_idr"] == d["floating_pnl_idr"] + d["realized_pnl_idr"] == 7_980_000
+    assert d["buy_count"] == 2 and d["sell_count"] == 1
+
+
+def test_chart_idr_and_usdt(c):
+    a, b, s = ledger(c)
+    d = c.get("/api/spot/chart?tf=1D&quote=IDR").json()
+    assert d["quote"] == "IDR" and d["live_price"] == 1_800_000_000 and d["avg_buy_price"] == 1_500_000_000
+    assert [t["id"] for t in d["transactions"]] == [a["id"], b["id"], s["id"]]
+    assert d["candles"][0]["close"] == 1.8e9 and d["usdt_idr"] == 18000
+    d = c.get("/api/spot/chart?quote=USDT&days=30").json()
+    assert d["avg_buy_price"] == round(1_500_000_000 / 18000, 4)
+    assert d["live_price"] == 100000.0
+    assert d["candles"][0]["close"] == 100000.0  # derived from BTCIDR / usdt_idr
+    assert c.get("/api/spot/chart?days=0").status_code == 422
+    assert c.get("/api/spot/chart?quote=EUR").status_code == 422
+
+
+def test_chart_empty_ledger(c):
+    d = c.get("/api/spot/chart").json()
+    assert d["avg_buy_price"] is None and d["transactions"] == []
+
+
+def test_csv_export(c):
+    ledger(c)
+    r = c.get("/api/spot/transactions/export.csv")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert r.headers["content-disposition"].startswith('attachment; filename="spot_btc_')
+    text = r.content.decode("utf-8")
+    assert text.startswith("\ufeff")
+    lines = text.lstrip("\ufeff").strip().splitlines()
+    assert lines[0] == "id,executed_at_wib,side,price_idr,quantity,total_idr,fee_idr,net_idr,exchange,notes"
+    assert len(lines) == 4
+    sell = lines[1].split(",")  # newest first
+    assert sell[1] == "2026-01-03 07:00:00" and sell[2] == "SELL"
+    assert sell[7] == "19980000.00"  # total - fee
+    buy = lines[3].split(",")
+    assert buy[1] == "2026-01-01 07:00:00" and buy[7] == "10000000.00"
+
+
+def test_spot_page_needs_login(client):
+    r = client.get("/spot")
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+    login(client)
+    assert client.get("/spot").status_code == 200

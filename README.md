@@ -10,9 +10,10 @@ Turunan dari btc-ai-bot (paper trading), dengan bagian AI, trading engine, dan p
 
 - Login (username dan password, cookie `btcti_session`).
 - Halaman **Cycle** (`/cycle`, juga dibuka dari `/`): chart, kartu fase, DCL, WCL, sinyal, dan kalkulator.
+- Halaman **Spot** (`/spot`): pelacak BTC spot Indodax yang dicatat manual: harga rata-rata beli (avg buy), modal, floating dan realized PNL, chart BTCIDR dari Indodax dengan garis avg buy dan tanda beli/jual, simulasi DCA, riwayat transaksi, dan export CSV. Tidak memasang order dan tidak memakai API key Indodax.
 - Halaman **Setting** (`/settings`): ganti password, token dan chat id Telegram, saklar alert Cycle ke Telegram.
 - Harga BTC di topbar dari Binance (`data-api.binance.vision`, data publik).
-- Database sendiri: tabel `settings`, `bot_state`, `users`, `user_sessions`, `market_candles`.
+- Database sendiri: tabel `settings`, `bot_state`, `users`, `user_sessions`, `market_candles`, `spot_transactions`.
 
 ## Mulai cepat (lokal)
 
@@ -42,6 +43,15 @@ Buka **http://127.0.0.1:8002**, login, lalu lihat halaman Cycle. Saat start pert
 Telegram tidak diisi di `.env`: isi token bot dan chat id di halaman **Setting**, lalu tekan **Tes koneksi**.
 
 Tanpa `.env`, aplikasi memakai SQLite `sqlite:///data/app.db` (untuk coba-coba). Untuk penggunaan biasa, pakai MySQL seperti di atas.
+
+## Memindahkan transaksi Spot dari scanner
+
+Transaksi BTCIDR yang sudah dicatat di mexc-ai-setup-scanner bisa disalin sekali ke database aplikasi ini (database scanner hanya dibaca):
+
+```bash
+.venv/bin/python scripts/import_spot_from_scanner.py          # lihat rencana
+.venv/bin/python scripts/import_spot_from_scanner.py --apply  # salin
+```
 
 ## Deploy
 

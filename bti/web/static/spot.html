@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spot - BTC Crypto Trade and Investment</title>
+<link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header id="nav"></header>
+<main class="page spot">
+  <section class="section">
+    <div class="section-head"><h3>Ringkasan BTC spot</h3><span class="aside" id="kpi-note">Indodax · BTC/IDR</span></div>
+    <div class="sec-body spot-body"><div class="cyc-tiles spot-kpis" id="kpis"><div class="empty">Memuat&hellip;</div></div></div>
+  </section>
+  <section class="section chart-sec">
+    <div class="section-head"><h3>Chart dan penanda</h3><span class="aside" id="chart-note"></span></div>
+    <div class="pills spot-bar">
+      <div class="spot-group" id="tf" role="group" aria-label="Timeframe">
+        <button type="button" class="pill" data-tf="1">1m</button>
+        <button type="button" class="pill" data-tf="15">15m</button>
+        <button type="button" class="pill" data-tf="30">30m</button>
+        <button type="button" class="pill" data-tf="60">1H</button>
+        <button type="button" class="pill" data-tf="240">4H</button>
+        <button type="button" class="pill" data-tf="1D">1D</button>
+        <button type="button" class="pill" data-tf="3D">3D</button>
+        <button type="button" class="pill" data-tf="1W">1W</button>
+      </div>
+      <div class="spot-group" id="mode" role="group" aria-label="Tipe chart">
+        <button type="button" class="pill" data-mode="candle">Candle</button>
+        <button type="button" class="pill" data-mode="line">Line</button>
+      </div>
+      <div class="spot-group" id="quote" role="group" aria-label="Mata uang">
+        <button type="button" class="pill" data-quote="IDR">IDR</button>
+        <button type="button" class="pill" data-quote="USDT">USDT</button>
+      </div>
+    </div>
+    <div class="spot-meta" id="meta"></div>
+    <div class="chart-wrap">
+      <div class="chart spot-chart" id="chart"></div>
+      <div class="chart-dots" id="rings"></div>
+      <div class="chart-tip" id="tip" hidden></div>
+      <div class="chart-loader" id="chart-loader" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span><span id="loader-text">Memuat chart&hellip;</span>
+      </div>
+    </div>
+    <div class="legend">
+      <span><span class="leg-dot dot-entry"></span> Beli (BUY)</span>
+      <span><span class="leg-dot dot-manage"></span> Jual (SELL)</span>
+      <span><span class="spot-dash"></span> Harga rata-rata beli</span>
+      <span class="legend-wib">Klik cincin untuk menyematkan detail · waktu WIB</span>
+    </div>
+  </section>
+  <section class="section">
+    <div class="section-head"><h3>Simulasi DCA</h3><span class="aside">kalau beli lagi sekarang</span></div>
+    <div class="sec-body spot-body">
+      <div class="spot-dca">
+        <div class="field"><label for="dca-nominal">Nominal beli (Rp)</label>
+          <input id="dca-nominal" type="text" inputmode="numeric" autocomplete="off" placeholder="mis. 1,000,000"></div>
+        <div class="field"><label for="dca-price">Harga per BTC (Rp)</label>
+          <input id="dca-price" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div class="field spot-dca-reset"><button type="button" class="btn" id="dca-reset">Reset</button></div>
+      </div>
+      <div class="cyc-tiles spot-dca-out" id="dca-out"></div>
+      <p class="note">Hitungan tanpa fee dan hanya contoh, bukan saran investasi.</p>
+    </div>
+  </section>
+  <section class="section">
+    <div class="section-head"><h3>Riwayat transaksi</h3>
+      <span class="actions">
+        <a class="btn" id="export" href="/api/spot/transactions/export.csv" download>Export CSV</a>
+        <button type="button" class="btn primary" id="add">Catat transaksi</button>
+      </span>
+    </div>
+    <div class="pills spot-bar">
+      <div class="spot-group" id="side" role="group" aria-label="Filter jenis">
+        <button type="button" class="pill" data-side="">Semua</button>
+        <button type="button" class="pill" data-side="BUY">BUY</button>
+        <button type="button" class="pill" data-side="SELL">SELL</button>
+      </div>
+      <label class="spot-per">Per halaman
+        <select id="per" aria-label="Jumlah baris per halaman">
+          <option value="10">10</option><option value="25">25</option><option value="50">50</option>
+        </select>
+      </label>
+    </div>
+    <div id="table"><div class="empty">Memuat&hellip;</div></div>
+    <div class="spot-pager" id="pager"></div>
+  </section>
+</main>
+<div id="modal-root"></div>
+<script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+<script type="module" src="/static/spot.js"></script>
+</body>
+</html>
