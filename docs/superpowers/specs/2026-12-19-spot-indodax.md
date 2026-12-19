@@ -1,6 +1,6 @@
 # Halaman Spot: pelacak BTC spot Indodax
 
-Status: Selesai 2026-12-19, commit `5636b71..df79d4c` (belum di-merge ke `main`)
+Status: Selesai 2026-12-19, commit `5636b71..df79d4c`, merge `c7af24a`. Aktif di lokal sejak 2026-12-19 (17 transaksi dari scanner disalin); belum di VPS
 
 ## Latar belakang
 

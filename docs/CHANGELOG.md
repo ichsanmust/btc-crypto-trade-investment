@@ -28,7 +28,7 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-19
 
 ### Fitur
-- `5636b71..df79d4c` Halaman **Spot** (`/spot`) untuk BTC spot Indodax, disalin dari halaman `/spot` mexc-ai-setup-scanner (BTC saja, gaya aplikasi ini): avg buy, modal, floating/realized/total PNL, chart BTCIDR Indodax dengan garis avg buy dan tanda beli/jual, simulasi DCA, riwayat dengan edit/hapus, export CSV, tabel `spot_transactions` (migrasi `0003`), dan skrip `scripts/import_spot_from_scanner.py`. Dua koreksi dari kode scanner: total PNL tidak lagi mengurangi fee dua kali, dan jual melebihi saldo ditolak. Detail: [specs/2026-12-19-spot-indodax.md](superpowers/specs/2026-12-19-spot-indodax.md). Deploy: belum
+- `5636b71..df79d4c` Halaman **Spot** (`/spot`) untuk BTC spot Indodax, disalin dari halaman `/spot` mexc-ai-setup-scanner (BTC saja, gaya aplikasi ini): avg buy, modal, floating/realized/total PNL, chart BTCIDR Indodax dengan garis avg buy dan tanda beli/jual, simulasi DCA, riwayat dengan edit/hapus, export CSV, tabel `spot_transactions` (migrasi `0003`), dan skrip `scripts/import_spot_from_scanner.py`. Dua koreksi dari kode scanner: total PNL tidak lagi mengurangi fee dua kali, dan jual melebihi saldo ditolak. Detail: [specs/2026-12-19-spot-indodax.md](superpowers/specs/2026-12-19-spot-indodax.md). Deploy: lokal sejak 2026-12-19
 - `a0ce997` Paket Python diganti nama dari `bot` ke `bti`: aplikasi kini dijalankan dengan `.venv/bin/python -m bti` dan user dibuat dengan `python -m bti.cli set-password`. Unit systemd, `scripts/local.sh`, panduan deploy, dan `CLAUDE.md` ikut diperbarui. Deploy: lokal sejak 2026-12-19
 
 ### Perbaikan bug
@@ -39,4 +39,5 @@ git log --oneline -- bot/cycle/detect.py
 - `210e870` Aplikasi baru **BTC Trade and Investment**: salinan fitur Cycle dari btc-ai-bot (halaman Cycle, login, Setting dengan Telegram di database, harga topbar dari Binance, database sendiri, port 8002). Deploy: lokal sejak 2026-12-19
 
 ### Dokumen
+- Status halaman Spot: aktif di lokal, 17 transaksi BTCIDR dari scanner disalin ke database lokal.
 - `CLAUDE.md`, panduan deploy (lokal, VPS baru, VPS yang sudah menjalankan app lain), contoh service systemd dan Caddyfile, `README.md`, serta tabel status di `docs/superpowers/README.md` untuk aplikasi baru ini.
