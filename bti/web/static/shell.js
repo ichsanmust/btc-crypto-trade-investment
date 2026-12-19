@@ -8,7 +8,7 @@ export const PALETTE = {
 };
 const WIB_OFFSET = 7 * 3600;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-const TABS = [["/cycle", "Cycle"], ["/settings", "Setting"]];
+const TABS = [["/cycle", "Cycle"], ["/spot", "Spot"], ["/settings", "Setting"]];
 export const APP_NAME = "BTC Crypto Trade and Investment";
 
 // ---- DOM helper ---------------------------------------------------------------
@@ -125,7 +125,7 @@ async function logout() {
 export async function initShell() {
   const host = document.getElementById("nav");
   const here = location.pathname.replace(/\/+$/, "") || "/";
-  const pageName = { "/cycle": "cycle", "/settings": "settings" }[here];
+  const pageName = { "/cycle": "cycle", "/spot": "spot", "/settings": "settings" }[here];
   if (pageName) document.body.classList.add("page-" + pageName);
   nav.feed = el("span", { class: "stat", text: "Menyambung…" });
   nav.dot = el("span", { class: "nav-dot", role: "img", title: "Menyambung…", "aria-label": "Menyambung…" });
