@@ -213,7 +213,7 @@ Saat Mac tidur, harga dan chart berhenti. Setelah aplikasi hidup lagi, harga kem
 
 ```bash
 git pull
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-dev.txt
 ```
 
 Lalu restart aplikasi: cara A Ctrl+C dan jalankan lagi; cara B `scripts/local.sh restart`. Migrasi database jalan otomatis saat aplikasi start.

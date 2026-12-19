@@ -3,6 +3,7 @@ Shared objects live on app.state: session_factory, hub, price, cycle, env. No se
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
 import time
 from dataclasses import asdict
@@ -14,7 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from bot import auth, diagnostics
-from bot.auth import LoginFailed, LoginLocked, check_origin, require_user
+from bot.auth import IpLocked, LoginFailed, LoginLocked, check_origin, require_user
 from bot.settings_store import load_settings, public_settings, save_settings
 
 log = logging.getLogger(__name__)
@@ -41,12 +42,41 @@ class PasswordBody(BaseModel):
     new: str
 
 
+IP_LOCKED = "terlalu banyak percobaan gagal dari alamat ini, coba lagi nanti"
+
+
+def _client_ip(request: Request) -> str:
+    """Limiter key. Behind Caddy this is the real client (uvicorn trusts X-Forwarded-For from 127.0.0.1
+    only). IPv6 is keyed by its /64, since one host usually owns a whole /64."""
+    host = request.client.host if request.client else "unknown"
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    if addr.version == 6:
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+    return str(addr)
+
+
+def _ip_guard(request: Request) -> tuple:
+    """Cheap early refusal; the authoritative check runs again inside auth's login lock."""
+    limiter, ip, now = request.app.state.login_limiter, _client_ip(request), _now()
+    if limiter.blocked(ip, now):
+        raise HTTPException(429, IP_LOCKED)
+    return limiter, ip, now
+
+
 @router.post("/login", dependencies=[Depends(check_origin)])
 def post_login(body: LoginBody, request: Request):
     # Sync def on purpose: auth.login holds a threading.Lock around PBKDF2 (runs in the threadpool).
+    limiter, ip, now = _ip_guard(request)
     with request.app.state.session_factory() as s:
         try:
-            token = auth.login(s, body.username, body.password, _now())
+            token = auth.login(s, body.username, body.password, now, limiter=limiter, ip=ip)
+        except IpLocked:
+            raise HTTPException(429, IP_LOCKED) from None
         except LoginLocked:
             raise HTTPException(429, "login terkunci sementara, coba lagi nanti") from None
         except LoginFailed:
@@ -69,9 +99,13 @@ def post_logout(request: Request):
 
 @router.post("/password", dependencies=[Depends(check_origin)])
 def post_password(body: PasswordBody, request: Request, user=Depends(require_user)):
+    limiter, ip, now = _ip_guard(request)
     with request.app.state.session_factory() as s:
         try:
-            auth.change_password(s, user, body.old, body.new, _now(), request.cookies.get(auth.COOKIE_NAME))
+            auth.change_password(s, user, body.old, body.new, now, request.cookies.get(auth.COOKIE_NAME),
+                                 limiter=limiter, ip=ip)
+        except IpLocked:
+            raise HTTPException(429, IP_LOCKED) from None
         except LoginFailed:
             raise HTTPException(400, "password lama salah") from None
         except ValueError as e:

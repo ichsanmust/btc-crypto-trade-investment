@@ -27,6 +27,9 @@ git log --oneline -- bot/cycle/detect.py
 
 ## 2026-12-19
 
+### Perbaikan bug
+- `(commit ini)` Hardening keamanan hasil audit: header keamanan (CSP, anti-clickjacking, HSTS bila HTTPS), batas 4 percobaan login atau ganti password per IP per 5 menit (satu IP tidak bisa lagi mengunci akun), kegagalan login kedaluwarsa setelah 5 menit (migrasi `0002`), `.env.*` di-ignore, versi dependensi dikunci, unit systemd diperketat. Detail: [fixes/2026-12-19-security-hardening.md](superpowers/fixes/2026-12-19-security-hardening.md). Deploy: belum
+
 ### Fitur
 - `(commit ini)` Nama aplikasi jadi **BTC Crypto Trade and Investment** (judul halaman, topbar, login, pesan tes Telegram, dokumen); di HP topbar memakai "BTC CT&I". Folder, database, dan nama service tetap `btc-trade-investment`. Deploy: lokal sejak 2026-12-19
 - `210e870` Aplikasi baru **BTC Trade and Investment**: salinan fitur Cycle dari btc-ai-bot (halaman Cycle, login, Setting dengan Telegram di database, harga topbar dari Binance, database sendiri, port 8002). Deploy: lokal sejak 2026-12-19

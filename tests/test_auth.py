@@ -230,3 +230,77 @@ def test_cli_set_password(monkeypatch, tmp_path, capsys):
     with make_session_factory(e)() as s:
         assert login(s, "owner", PW, NOW_REAL())
     e.dispose()
+
+
+def test_old_failures_expire_after_window(session):
+    set_password(session, "owner", PW, NOW)
+    for i in range(4):
+        with pytest.raises(LoginFailed):
+            login(session, "owner", "wrong-password-x", NOW + i)
+    # quiet for a full window: the count restarts, so one more miss does not lock
+    with pytest.raises(LoginFailed):
+        login(session, "owner", "wrong-password-x", NOW + 3 + 300)
+    user = session.scalar(select(User))
+    assert user.failed_count == 1 and user.locked_until is None
+
+
+def test_ip_limiter_blocks_then_expires():
+    from bot.auth import IpLimiter
+    lim = IpLimiter()
+    for i in range(4):
+        assert not lim.blocked("1.2.3.4", NOW + i)
+        lim.fail("1.2.3.4", NOW + i)
+    assert lim.blocked("1.2.3.4", NOW + 3)
+    assert lim.blocked("1.2.3.4", NOW + 3 + 299)
+    assert not lim.blocked("9.9.9.9", NOW + 3)          # other IPs unaffected
+    assert not lim.blocked("1.2.3.4", NOW + 3 + 300)    # window over
+    lim.fail("1.2.3.4", NOW + 3 + 300)
+    assert not lim.blocked("1.2.3.4", NOW + 3 + 300)    # counting from 1 again
+    lim.clear("1.2.3.4")
+    assert lim._seen == {}
+
+
+def test_single_ip_can_never_lock_the_account(session):
+    """IP limit (4) and account limit (5) share the window: a lone attacker hits the IP wall first."""
+    from bot.auth import IpLimiter
+    set_password(session, "owner", PW, NOW)
+    lim, ip = IpLimiter(), "6.6.6.6"
+    t = NOW
+    for _ in range(40):                      # keep trying, as fast as the limiter allows
+        if lim.blocked(ip, t):
+            t += 1
+            continue
+        with pytest.raises(LoginFailed):
+            login(session, "owner", "wrong-password-x", t)
+        lim.fail(ip, t)
+    user = session.scalar(select(User))
+    assert user.locked_until is None
+    assert login(session, "owner", PW, t)     # the owner still gets in
+
+
+def test_parallel_bad_logins_from_one_ip_cannot_lock_account(tmp_path):
+    """Reviewer case: 8 simultaneous wrong guesses from one IP all pass an outside check; the check
+    inside the login lock must stop them at 4."""
+    from concurrent.futures import ThreadPoolExecutor
+    from bot.auth import IpLimiter, IpLocked
+    from bot.db import init_db, make_engine, make_session_factory
+    engine = make_engine(f"sqlite:///{tmp_path / 'p.db'}", connect_args={"check_same_thread": False})
+    init_db(engine)
+    sf = make_session_factory(engine)
+    with sf() as s:
+        set_password(s, "owner", PW, NOW)
+    lim = IpLimiter()
+
+    def attempt(_):
+        with sf() as s:
+            try:
+                login(s, "owner", "wrong-password-x", NOW, limiter=lim, ip="6.6.6.6")
+            except (LoginFailed, IpLocked) as e:
+                return type(e).__name__
+
+    with ThreadPoolExecutor(8) as ex:
+        results = list(ex.map(attempt, range(8)))
+    assert results.count("LoginFailed") == 4 and results.count("IpLocked") == 4
+    with sf() as s:
+        user = s.scalar(select(User))
+        assert user.failed_count == 4 and user.locked_until is None
