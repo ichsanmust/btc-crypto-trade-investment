@@ -50,6 +50,37 @@ export function fmtWib(ts, withDate = false, withSeconds = false) {
   return withDate ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hms}` : hms;
 }
 
+// ---- busy buttons -----------------------------------------------------------------
+/** Shows a spinner and `label` on `btn` and blocks clicks; returns done() that restores it.
+ *  For a call that ends in a page change (login, logout), call done() only on failure. */
+export function startBusy(btn, label) {
+  if (!btn || btn.classList.contains("is-busy")) return null;
+  const text = btn.textContent;
+  const wasDisabled = btn.disabled;
+  btn.classList.add("is-busy");
+  btn.setAttribute("aria-busy", "true");
+  btn.disabled = true;
+  if (label) btn.textContent = label;
+  return () => {
+    if (!document.contains(btn)) return;
+    btn.classList.remove("is-busy");
+    btn.removeAttribute("aria-busy");
+    btn.disabled = wasDisabled;
+    if (label) btn.textContent = text;
+  };
+}
+
+/** Runs fn while `btn` is busy (see startBusy). Use for every button that waits on the backend. */
+export async function busy(btn, label, fn) {
+  const done = startBusy(btn, label);
+  if (!done) return undefined;
+  try {
+    return await fn();
+  } finally {
+    done();
+  }
+}
+
 // ---- REST -------------------------------------------------------------------------
 export class ApiError extends Error {
   constructor(status, message) {
@@ -113,11 +144,12 @@ export function setNavPrice(price, base24) {
   }
 }
 
-async function logout() {
+async function logout(ev) {
+  if (!startBusy(ev && ev.currentTarget, "Keluar…")) return;
   try {
     await api("/api/logout", { body: {}, noRedirect: true });
   } finally {
-    location.assign("/login");
+    location.assign("/login");   // spinner stays until the login page loads
   }
 }
 

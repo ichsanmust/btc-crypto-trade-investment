@@ -1106,7 +1106,7 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.74); }
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .spinner { animation-duration: 700ms !important; animation-iteration-count: infinite !important; }
+  .spinner, .is-busy::before { animation-duration: 700ms !important; animation-iteration-count: infinite !important; }
 }
 
 .brake-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px 14px; }
@@ -1365,3 +1365,14 @@ body.modal-open { overflow: hidden; }
   .spot-modal { max-height: 92%; border-radius: var(--radius) var(--radius) 0 0; }
 }
 .spot #table { overflow-x: auto; }
+
+/* ---- busy buttons (shell.js busy()): spinner + label while waiting on the backend ---- */
+.is-busy { cursor: progress !important; }
+.is-busy:disabled { opacity: .85; }
+.is-busy::before {
+  content: ""; display: inline-block; flex: none;
+  width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+.table-loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 28px 18px; color: var(--text-soft); font-size: var(--fs-sm); }
