@@ -14,9 +14,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from bot import auth, diagnostics
-from bot.auth import IpLocked, LoginFailed, LoginLocked, check_origin, require_user
-from bot.settings_store import load_settings, public_settings, save_settings
+from bti import auth, diagnostics
+from bti.auth import IpLocked, LoginFailed, LoginLocked, check_origin, require_user
+from bti.settings_store import load_settings, public_settings, save_settings
 
 log = logging.getLogger(__name__)
 

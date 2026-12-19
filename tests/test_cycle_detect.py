@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
-from bot.cycle.detect import cycle_state, detect_dcl, detect_wcl
-from bot.market.types import Candle
+from bti.cycle.detect import cycle_state, detect_dcl, detect_wcl
+from bti.market.types import Candle
 
 D = 86400
 T0 = 1_577_836_800  # 2020-01-01 UTC
@@ -179,7 +179,7 @@ def _spike(daily, i, high):
 
 
 def test_four_year_cycles_top_between_lows_and_phase():
-    from bot.cycle.detect import four_year_cycles
+    from bti.cycle.detect import four_year_cycles
     daily = _spike(_spike(_flat(900), 200, 150.0), 700, 180.0)
     lows = [(T0 + 10 * D, 99.0), (T0 + 500 * D, 98.0)]
     cyc = four_year_cycles(daily, lows, now=T0 + 899 * D)
@@ -191,7 +191,7 @@ def test_four_year_cycles_top_between_lows_and_phase():
 
 
 def test_four_year_cycles_low_before_data_uses_data_from_start():
-    from bot.cycle.detect import four_year_cycles
+    from bti.cycle.detect import four_year_cycles
     daily = _spike(_flat(300), 50, 160.0)
     cyc = four_year_cycles(daily, [(T0 - 400 * D, 90.0), (T0 + 200 * D, 95.0)], now=T0 + 299 * D)
     assert day(cyc[0]["top_ts"]) == 50 and cyc[0]["top"] == 160.0

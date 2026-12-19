@@ -3,11 +3,11 @@ import time
 
 import pytest
 
-from bot.cycle.service import CycleService
-from bot.cycle.source import START_TS, BinanceError
-from bot.cycle.store import upsert
-from bot.market.types import Candle
-from bot.web.app import create_app
+from bti.cycle.service import CycleService
+from bti.cycle.source import START_TS, BinanceError
+from bti.cycle.store import upsert
+from bti.market.types import Candle
+from bti.web.app import create_app
 from tests.test_web import ORIGIN, PW, Rig, sf  # noqa: F401  (sf fixture)
 
 D = 86400

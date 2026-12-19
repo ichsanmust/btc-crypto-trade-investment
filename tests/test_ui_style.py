@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-STATIC = Path("bot/web/static")
+STATIC = Path("bti/web/static")
 TOKENS = {"--bg": "#000000", "--surface": "#16181c", "--line": "#2f3336", "--text": "#e7e9ea",
           "--muted": "#71767b", "--up": "#00ba7c", "--down": "#f4212e", "--accent": "#1d9bf0"}
 

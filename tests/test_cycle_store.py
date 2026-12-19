@@ -1,10 +1,10 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from bot.models import MarketCandle
+from bti.models import MarketCandle
 from sqlalchemy.pool import StaticPool
 
-from bot.db import init_db, make_engine, make_session_factory
+from bti.db import init_db, make_engine, make_session_factory
 from tests.conftest import NOW
 
 
@@ -33,9 +33,9 @@ def test_market_candle_roundtrip(session):
 
 import asyncio
 
-from bot.cycle.source import START_TS, STEP, parse_binance
-from bot.cycle.store import last_time, load, sync_interval, upsert
-from bot.market.types import Candle
+from bti.cycle.source import START_TS, STEP, parse_binance
+from bti.cycle.store import last_time, load, sync_interval, upsert
+from bti.market.types import Candle
 
 
 def test_parse_binance_ms_to_s():
@@ -101,7 +101,7 @@ def test_load_before_and_limit(session_factory):
 
 
 def test_weekly_sync_starts_on_first_monday(session_factory):
-    from bot.cycle.source import WEEK_START_TS
+    from bti.cycle.source import WEEK_START_TS
     fc = FakeClient("1w", 3, start=WEEK_START_TS)
     asyncio.run(sync_interval(session_factory, fc, "1w", WEEK_START_TS + 10 * 604800))
     assert fc.calls[0] == WEEK_START_TS

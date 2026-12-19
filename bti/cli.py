@@ -1,16 +1,16 @@
-"""python -m bot.cli set-password --username <u>"""
+"""python -m bti.cli set-password --username <u>"""
 import argparse
 import getpass
 import sys
 import time
 
-from bot.auth import set_password
-from bot.config import get_env
-from bot.db import make_engine, make_session_factory, run_migrations
+from bti.auth import set_password
+from bti.config import get_env
+from bti.db import make_engine, make_session_factory, run_migrations
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="bot.cli")
+    parser = argparse.ArgumentParser(prog="bti.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sp = sub.add_parser("set-password", help="create or replace the login user")
     sp.add_argument("--username", required=True)

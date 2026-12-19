@@ -5,9 +5,9 @@ import asyncio
 
 from sqlalchemy import func, select
 
-from bot.cycle.source import LIMIT, START_TS, STEP, WEEK_START_TS
-from bot.market.types import Candle
-from bot.models import MarketCandle
+from bti.cycle.source import LIMIT, START_TS, STEP, WEEK_START_TS
+from bti.market.types import Candle
+from bti.models import MarketCandle
 
 
 def _candle(m: MarketCandle) -> Candle:

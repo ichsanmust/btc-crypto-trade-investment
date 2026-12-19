@@ -3,16 +3,16 @@
     .venv/bin/python scripts/seed_dev.py
 
 Never use these credentials on a VPS or any shared server; there use
-`python -m bot.cli set-password --username <name>` with a real password."""
+`python -m bti.cli set-password --username <name>` with a real password."""
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from bot.auth import set_password  # noqa: E402
-from bot.config import get_env  # noqa: E402
-from bot.db import make_engine, make_session_factory, run_migrations  # noqa: E402
+from bti.auth import set_password  # noqa: E402
+from bti.config import get_env  # noqa: E402
+from bti.db import make_engine, make_session_factory, run_migrations  # noqa: E402
 
 DEV_USERNAME = "dev"
 DEV_PASSWORD = "dev-cycle-2026"   # local test value only

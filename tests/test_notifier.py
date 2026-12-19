@@ -1,7 +1,7 @@
 import httpx
 
-from bot.notifier import Notifier, settings_creds
-from bot.settings_store import save_settings
+from bti.notifier import Notifier, settings_creds
+from bti.settings_store import save_settings
 
 TOKEN = "123456789:AAH-SECRET-TOKEN-abcdefghijklmnop"
 

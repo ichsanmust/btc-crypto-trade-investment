@@ -10,8 +10,8 @@ from fastapi.responses import FileResponse, RedirectResponse
 
 from fastapi.staticfiles import StaticFiles
 
-from bot.auth import IpLimiter, require_user
-from bot.web import api, ws
+from bti.auth import IpLimiter, require_user
+from bti.web import api, ws
 
 STATIC = Path(__file__).resolve().parent / "static"
 PAGES = {"/cycle": "cycle", "/settings": "settings"}

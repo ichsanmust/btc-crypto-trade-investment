@@ -19,7 +19,7 @@
 - Saat menulis plan, setiap task diberi label `Tingkat: gampang|sedang|sulit · Model: haiku|sonnet|opus`. Pemilik repo boleh mengoreksi label sebelum eksekusi.
 - Gampang → `haiku`: dokumen, rename, tambah field setting, test sederhana, perubahan tampilan kecil.
 - Sedang → `sonnet`: fitur dengan langkah jelas di plan (endpoint API, halaman web, notifikasi).
-- Sulit → `opus`: logika Cycle dan sinyal (`bot/cycle/detect.py`, `bot/cycle/signals.py`: deteksi DCL, WCL, dan 4-year low, sinyal swing long/short, zona waspada), kalkulator leverage dan ukuran posisi di halaman Cycle (batas likuidasi, maintenance margin), de-dup alert Telegram, timing atau konkurensi (sinkronisasi candle, loop harga, WebSocket), dan debugging yang penyebabnya belum jelas. Bagian angka dan perhitungan selalu `opus`.
+- Sulit → `opus`: logika Cycle dan sinyal (`bti/cycle/detect.py`, `bti/cycle/signals.py`: deteksi DCL, WCL, dan 4-year low, sinyal swing long/short, zona waspada), kalkulator leverage dan ukuran posisi di halaman Cycle (batas likuidasi, maintenance margin), de-dup alert Telegram, timing atau konkurensi (sinkronisasi candle, loop harga, WebSocket), dan debugging yang penyebabnya belum jelas. Bagian angka dan perhitungan selalu `opus`.
 - Review hasil task: `sonnet`; untuk task sulit, `opus`. Task gampang tidak perlu subagent reviewer: sesi utama cukup memeriksa diff dan menjalankan pytest.
 - Subagent dijalankan dengan model sesuai label. Task yang tidak saling bergantung dan tidak menyentuh file yang sama boleh jalan bersamaan; yang saling bergantung berurutan.
 - Task yang sangat kecil (beberapa baris) dikerjakan langsung tanpa subagent, karena subagent membaca ulang konteks dari nol.

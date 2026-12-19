@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy.pool import StaticPool
 
-from bot.db import init_db, make_engine, make_session_factory
+from bti.db import init_db, make_engine, make_session_factory
 
 NOW = 1_797_000_000
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from bot.cycle.detect import DCL_MIN_DAYS
+from bti.cycle.detect import DCL_MIN_DAYS
 
 WIB = timezone(timedelta(hours=7))
 NOTE = "Info, bukan saran investasi. Bot tidak membuka posisi dari sinyal ini."

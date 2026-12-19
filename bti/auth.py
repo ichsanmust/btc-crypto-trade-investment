@@ -13,7 +13,7 @@ from fastapi.responses import Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from bot.models import User, UserSession
+from bti.models import User, UserSession
 
 COOKIE_NAME = "btcti_session"  # differs from the old bot: localhost cookies ignore the port
 ITERATIONS = 390_000

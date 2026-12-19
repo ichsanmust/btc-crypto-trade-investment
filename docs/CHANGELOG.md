@@ -27,6 +27,9 @@ git log --oneline -- bot/cycle/detect.py
 
 ## 2026-12-19
 
+### Fitur
+- `(commit ini)` Paket Python diganti nama dari `bot` ke `bti`: aplikasi kini dijalankan dengan `.venv/bin/python -m bti` dan user dibuat dengan `python -m bti.cli set-password`. Unit systemd, `scripts/local.sh`, panduan deploy, dan `CLAUDE.md` ikut diperbarui. Deploy: belum
+
 ### Perbaikan bug
 - `ea5771b` Hardening keamanan hasil audit: header keamanan (CSP, anti-clickjacking, HSTS bila HTTPS), batas 4 percobaan login atau ganti password per IP per 5 menit (satu IP tidak bisa lagi mengunci akun), kegagalan login kedaluwarsa setelah 5 menit (migrasi `0002`), `.env.*` di-ignore, versi dependensi dikunci, unit systemd diperketat. Detail: [fixes/2026-12-19-security-hardening.md](superpowers/fixes/2026-12-19-security-hardening.md). Deploy: lokal sejak 2026-12-19
 

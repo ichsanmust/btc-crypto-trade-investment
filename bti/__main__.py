@@ -1,28 +1,28 @@
-"""python -m bot: migrate, assemble the components, serve the web app (one worker)."""
+"""python -m bti: migrate, assemble the components, serve the web app (one worker)."""
 import logging
 
 import uvicorn
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
 
-from bot.config import Env, get_env
-from bot.cycle.service import CycleService
-from bot.cycle.source import BinanceKlines
-from bot.db import make_engine, make_session_factory, run_migrations
-from bot.events import EventHub
-from bot.models import User
-from bot.notifier import Notifier, settings_creds
-from bot.price import PriceFeed
-from bot.web.app import create_app
+from bti.config import Env, get_env
+from bti.cycle.service import CycleService
+from bti.cycle.source import BinanceKlines
+from bti.db import make_engine, make_session_factory, run_migrations
+from bti.events import EventHub
+from bti.models import User
+from bti.notifier import Notifier, settings_creds
+from bti.price import PriceFeed
+from bti.web.app import create_app
 
-log = logging.getLogger("bot")
+log = logging.getLogger("bti")
 
 
 def startup_warnings(s: Session) -> list[str]:
     """Configuration gaps worth a log line at startup. Never names secret values."""
     out = []
     if s.query(User).count() == 0:
-        out.append("belum ada user login: jalankan python -m bot.cli set-password --username <nama>")
+        out.append("belum ada user login: jalankan python -m bti.cli set-password --username <nama>")
     return out
 
 

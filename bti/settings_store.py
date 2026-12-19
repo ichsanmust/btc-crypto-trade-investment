@@ -4,7 +4,7 @@ from dataclasses import dataclass, fields
 
 from sqlalchemy.orm import Session
 
-from bot.models import BotState, Setting
+from bti.models import BotState, Setting
 
 
 @dataclass

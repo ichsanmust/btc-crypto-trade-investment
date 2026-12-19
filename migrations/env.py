@@ -1,9 +1,9 @@
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-import bot.models  # noqa: F401
-from bot.config import get_env
-from bot.db import Base
+import bti.models  # noqa: F401
+from bti.config import get_env
+from bti.db import Base
 
 config = context.config
 target_metadata = Base.metadata

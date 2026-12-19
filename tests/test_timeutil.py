@@ -1,4 +1,4 @@
-from bot.timeutil import fmt_wib, next_boundary, wib_day_start
+from bti.timeutil import fmt_wib, next_boundary, wib_day_start
 
 
 def test_wib_day_start():

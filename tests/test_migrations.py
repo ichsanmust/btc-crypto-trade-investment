@@ -1,7 +1,7 @@
 from sqlalchemy import BigInteger, Float, create_engine, inspect
 
-import bot.models  # noqa: F401
-from bot.db import Base, run_migrations
+import bti.models  # noqa: F401
+from bti.db import Base, run_migrations
 
 TABLES = {"settings", "bot_state", "users", "user_sessions", "market_candles"}
 

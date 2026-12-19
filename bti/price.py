@@ -8,7 +8,7 @@ import time
 
 import httpx
 
-from bot.cycle.source import BASE, SYMBOL
+from bti.cycle.source import BASE, SYMBOL
 
 log = logging.getLogger(__name__)
 

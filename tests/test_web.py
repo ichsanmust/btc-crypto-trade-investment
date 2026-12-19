@@ -6,12 +6,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from starlette.websockets import WebSocketDisconnect
 
-from bot.auth import COOKIE_NAME, set_password
-from bot.config import Env
-from bot.db import init_db, make_engine, make_session_factory
-from bot.events import EventHub
-from bot.price import PriceFeed
-from bot.web.app import create_app
+from bti.auth import COOKIE_NAME, set_password
+from bti.config import Env
+from bti.db import init_db, make_engine, make_session_factory
+from bti.events import EventHub
+from bti.price import PriceFeed
+from bti.web.app import create_app
 
 PW = "correct-horse-battery"
 ORIGIN = {"Origin": "http://testserver"}
@@ -125,7 +125,7 @@ def test_settings_post_needs_origin(rig):
 
 
 def test_telegram_test_uses_settings_and_never_returns_token(rig, monkeypatch):
-    from bot import diagnostics
+    from bti import diagnostics
     c = rig.client
     login(c)
     seen = {}
@@ -141,7 +141,7 @@ def test_telegram_test_uses_settings_and_never_returns_token(rig, monkeypatch):
 
 
 async def test_check_telegram_scrubs_token():
-    from bot.diagnostics import check_telegram
+    from bti.diagnostics import check_telegram
 
     def handler(req):
         return httpx.Response(401, json={"description": f"bad token {TOKEN}"})
@@ -192,7 +192,7 @@ async def test_price_feed_sends_only_symbol_interval_time():
 
 
 def test_main_runs_uvicorn_single_worker_on_8002(monkeypatch, tmp_path):
-    import bot.__main__ as m
+    import bti.__main__ as m
     seen = {}
     monkeypatch.setattr(m.uvicorn, "run", lambda app, **kw: seen.update(kw))
     monkeypatch.setattr(m, "get_env", lambda: Env(_env_file=None, database_url=f"sqlite:///{tmp_path / 'a.db'}"))
@@ -224,7 +224,7 @@ def test_csp_host_is_sanitized(rig):
 
 
 def test_login_page_has_no_inline_script():
-    html = open("bot/web/static/login.html").read()
+    html = open("bti/web/static/login.html").read()
     assert '<script type="module" src="/static/login.js"></script>' in html
     assert html.count("<script") == 1
 
@@ -236,7 +236,7 @@ def test_login_ip_limit_returns_429_before_password_check(rig):
     r = c.post("/api/login", json={"username": "owner", "password": PW}, headers=ORIGIN)
     assert r.status_code == 429 and "alamat ini" in r.json()["detail"]
     with rig.app.state.session_factory() as s:
-        from bot.models import User
+        from bti.models import User
         assert s.query(User).one().locked_until is None   # account itself not locked
 
 
@@ -259,7 +259,7 @@ def test_successful_login_clears_ip_failures(rig):
 
 def test_client_ip_groups_ipv6_by_64():
     from types import SimpleNamespace
-    from bot.web.api import _client_ip
+    from bti.web.api import _client_ip
     ip = lambda h: _client_ip(SimpleNamespace(client=SimpleNamespace(host=h)))
     assert ip("2001:db8:1:2:aaaa::1") == ip("2001:db8:1:2:ffff::9") == "2001:db8:1:2::/64"
     assert ip("2001:db8:1:3::1") != ip("2001:db8:1:2::1")

@@ -5,7 +5,7 @@ import asyncio
 
 import httpx
 
-from bot.market.types import Candle
+from bti.market.types import Candle
 
 BASE = "https://data-api.binance.vision"
 SYMBOL = "BTCUSDT"

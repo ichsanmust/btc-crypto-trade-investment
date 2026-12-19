@@ -1,7 +1,7 @@
 from sqlalchemy import BigInteger, Double, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from bot.db import Base
+from bti.db import Base
 
 
 class Setting(Base):

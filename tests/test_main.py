@@ -1,5 +1,5 @@
-from bot.__main__ import startup_warnings
-from bot.auth import set_password
+from bti.__main__ import startup_warnings
+from bti.auth import set_password
 
 
 def test_warns_on_missing_user(session):

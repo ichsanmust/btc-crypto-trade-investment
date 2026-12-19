@@ -20,7 +20,7 @@ def make_session_factory(engine) -> sessionmaker[Session]:
 
 def init_db(engine, now: int | None = None) -> None:
     """Tests/dev only: create_all."""
-    import bot.models  # noqa: F401
+    import bti.models  # noqa: F401
 
     Base.metadata.create_all(engine)
 
