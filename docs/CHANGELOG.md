@@ -25,6 +25,11 @@ git log --oneline -- bot/cycle/detect.py
 
 ---
 
+## 2026-12-23
+
+### Fitur
+- `6049445` Label LONG/SHORT di chart Cycle diganti bulatan di titik entry seperti di halaman Spot (hijau = untung, merah = rugi, biru = masih berjalan), supaya candle tidak tertutup. Keterangan muncul saat hover dan tetap terbuka saat diklik; tanggal keluar hari ke-40 pindah dari chart ke keterangan itu. Perhitungan sinyal tidak berubah. Deploy: lokal sejak 2026-12-23
+
 ## 2026-12-22
 
 ### Fitur
