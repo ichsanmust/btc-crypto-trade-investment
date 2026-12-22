@@ -78,9 +78,10 @@ def test_cycle_layer_buttons_match_defaults():
     html = (STATIC / "cycle.html").read_text()
     js = (STATIC / "cycle.js").read_text()
     buttons = set(re.findall(r'data-layer="(\w+)"', html))
-    defaults = set(re.findall(r"(\w+): true", re.search(r"LAYER_DEFAULT = \{([^}]*)\}", js).group(1)))
+    defaults = dict(re.findall(r"(\w+): (true|false)", re.search(r"LAYER_DEFAULT = \{([^}]*)\}", js).group(1)))
     assert {"long", "short"} <= buttons
-    assert buttons == defaults
+    assert buttons == set(defaults)
+    assert {k for k, v in defaults.items() if v == "false"} == {"dcl60"}   # comparison layer: opt-in
 
 
 def test_branding_and_only_kept_pages():
