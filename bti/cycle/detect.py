@@ -24,7 +24,7 @@ FOUR_YEAR_MONTHS = 48
 FOUR_YEAR_SPREAD = 3   # months either side
 BULL_MONTHS = 36       # theory: ~3 years from the 4-year low to the cycle top, then ~1 year down
 DCL60_MID = 60         # schedule layer: the next low is expected 60 days after the previous one
-DCL60_SEARCH = (40, 80)  # and is the lowest low in days 40-80 after it (our reading of a public chart)
+DCL60_SEARCH = (40, 80)  # and is the lowest low in days 40-80 after it (our own rule, not a copy of any public chart)
 DCL60_BOX = 6          # half width in days of the box drawn around day 60
 MIN_DAILY = 120        # fewer closed daily candles than this: state not ready
 

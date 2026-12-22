@@ -15,7 +15,7 @@ const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const $ = (id) => document.getElementById(id);
 const LAYERS_KEY = "btcti.cycle.layers";
 const LIVE_MS = 10000;
-const LAYER_DEFAULT = { dcl: true, dcl60: true, wcl: true, wdcl: true, wwcl: true, y4: true, phase: true, long: true, short: true, zone: true };
+const LAYER_DEFAULT = { dcl: true, dcl60: false, wcl: true, wdcl: true, wwcl: true, y4: true, phase: true, long: true, short: true, zone: true };
 function loadLayers() {
   try { return { ...LAYER_DEFAULT, ...JSON.parse(localStorage.getItem(LAYERS_KEY) || "{}") }; }
   catch { return { ...LAYER_DEFAULT }; }

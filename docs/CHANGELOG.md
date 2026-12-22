@@ -28,7 +28,7 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-22
 
 ### Fitur
-- `9cc537d` Layer **DCL 60 hari** di chart Cycle, bisa dinyalakan atau dimatikan: tanda DCL menurut jadwal (low terendah di hari ke-40 sampai 80 setelah tanda sebelumnya) dengan tanggal dan "mid" (+60 hari), dan kotak perkiraan berikutnya (mid ± 6 hari). Info saja: deteksi DCL/WCL, sinyal, statistik, dan alert Telegram tidak berubah. Penjelasan ada di bagian Aturan. Deploy: belum
+- `9cc537d` Layer **DCL 60 hari** di chart Cycle, awalnya mati dan bisa dinyalakan lewat tombol di bawah chart: tanda DCL menurut jadwal (low terendah di hari ke-40 sampai 80 setelah tanda sebelumnya) dengan tanggal dan "mid" (+60 hari), dan kotak perkiraan berikutnya (mid ± 6 hari). Info saja: deteksi DCL/WCL, sinyal, statistik, dan alert Telegram tidak berubah. Penjelasan ada di bagian Aturan. Deploy: belum
 - `307ac1b` Folder `database/`: `init/` untuk backup awal (skema masuk git, isi lengkap hanya di Mac karena repo publik) dan `update/` untuk perubahan tabel atau data dengan nama file sampai menit. Skrip `scripts/db.py` membuat backup, membuat file update, dan menjalankan yang tertunda satu kali saja (dicatat di tabel `db_updates`). Detail: [database/README.md](../database/README.md). Deploy: belum
 
 ### Perbaikan bug
