@@ -159,7 +159,7 @@ async def export_csv(request: Request):
                 "exchange", "notes"])
     for r in rows:
         total, fee = float(r.total_idr), float(r.fee_idr or 0)
-        net = total + fee if r.side == "BUY" else total - fee
+        net = total + fee if r.side == "BUY" else total   # money paid / received; total is after the fee
         when = datetime.fromtimestamp(r.executed_ts, timezone.utc) + WIB
         w.writerow([r.id, when.strftime("%Y-%m-%d %H:%M:%S"), r.side, f"{float(r.price_idr):.4f}",
                     f"{float(r.quantity):.10f}", f"{total:.2f}", f"{fee:.2f}", f"{net:.2f}", r.exchange,

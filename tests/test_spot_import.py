@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
 import sqlalchemy as sa
 
 from bti.db import make_engine, make_session_factory
@@ -67,6 +68,9 @@ def test_apply_copies_btc_only_as_utc_and_is_idempotent(tmp_path):
     assert rows[0].executed_ts == 1_794_708_120      # 2026-11-15 02:02 UTC (naive source = UTC)
     assert float(rows[0].fee_idr) == 6_633 and rows[0].exchange == "INDODAX" and rows[0].notes == "DCA"
     assert rows[1].notes is None
+    # the scanner stores amounts before the fee; here a BUY has the BTC received and a SELL the rupiah received
+    assert [float(r.total_idr) for r in rows] == [2_993_367, 1_596_000]
+    assert [float(r.quantity) for r in rows] == [pytest.approx(2_993_367 / 1_500_000_000), 0.001]
     lines = []
     assert imp.run(src, tgt, apply=True, now=2, out=lines.append) == 0
     assert "akan disalin: 0" in lines[0] and len(target_rows(tgt)) == 2

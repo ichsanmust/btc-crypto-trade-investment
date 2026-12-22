@@ -13,7 +13,7 @@ import argparse
 import sys
 import time
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +53,16 @@ def key(ts: int, side: str, price, qty) -> tuple:
         Decimal(str(qty)).quantize(Decimal("0.0000000001"))
 
 
+def net_amounts(r: dict) -> tuple[Decimal, Decimal]:
+    """Quantity and nominal after the fee. The scanner stores both before it; here a BUY holds the BTC received
+    and a SELL the rupiah received (same rule as database/update/2026-12-23_*)."""
+    qty, fee = Decimal(str(r["quantity"])), Decimal(str(r["fee_idr"] or 0))
+    total = (Decimal(str(r["total_idr"])) - fee).quantize(Decimal("0.01"))
+    if str(r["side"]).upper() == "BUY" and fee > 0:
+        qty = total / Decimal(str(r["price_idr"]))
+    return qty.quantize(Decimal("0.0000000001"), rounding=ROUND_HALF_UP), total
+
+
 def read_source(url: str) -> list[dict]:
     engine = sa.create_engine(url)
     try:
@@ -67,13 +77,13 @@ def plan(source_rows: list[dict], existing: list[SpotTransaction], now: int) -> 
     new = []
     for r in source_rows:
         ts = to_unix(r["executed_at"])
-        if key(ts, r["side"], r["price_idr"], r["quantity"]) in have:
+        qty, total = net_amounts(r)
+        if key(ts, r["side"], r["price_idr"], qty) in have:
             continue
         new.append(SpotTransaction(
             side=str(r["side"]).upper(), executed_ts=ts,
             price_idr=Decimal(str(r["price_idr"])).quantize(Decimal("0.0001")),
-            quantity=Decimal(str(r["quantity"])).quantize(Decimal("0.0000000001")),
-            total_idr=Decimal(str(r["total_idr"])).quantize(Decimal("0.01")),
+            quantity=qty, total_idr=total,
             fee_idr=Decimal(str(r["fee_idr"] or 0)).quantize(Decimal("0.01")),
             exchange=(r["exchange"] or "INDODAX").strip().upper()[:32] or "INDODAX",
             notes=(r["notes"] or "").strip() or None,
