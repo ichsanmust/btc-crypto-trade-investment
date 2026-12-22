@@ -1,11 +1,14 @@
 """Spot page math (pure, no I/O): weighted-average buy price, cost basis, floating and realized PNL of the
 BTC spot ledger, and the ledger check that keeps the BTC balance from going negative.
 
-Ported from mexc-ai-setup-scanner `compute_spot_asset_summaries`, with two fixes (spec 2026-12-19):
+Ported from mexc-ai-setup-scanner `compute_spot_asset_summaries`, with these changes (spec 2026-12-19):
 - total PNL = floating + realized. Fees are not subtracted again: a BUY fee is already in the cost basis
-  (so in floating PNL) and a SELL fee is already taken off the proceeds (so in realized PNL).
+  (so in floating PNL) and a SELL fee is already taken off its nominal (so in realized PNL).
   Total PNL % is over everything ever spent on buys (fees included), not over the basis still held,
   so it stays meaningful after partial or full exits.
+- amounts are what was received, as on the Indodax receipt (fix 2026-12-23). BUY: `quantity` is the BTC
+  received (the fee is taken out of the BTC), nominal = price x BTC, paid = nominal + fee. SELL:
+  nominal = price x BTC - fee, the rupiah received.
 - a SELL may not exceed the BTC held at that moment (`check_ledger`); the API refuses such a ledger.
 """
 from __future__ import annotations
@@ -109,7 +112,7 @@ def summarize(rows: Iterable[Tx], live_idr: float | None, usdt_idr: float | None
         left = held - sell_qty
         # scale the basis instead of subtracting avg*qty: no cancellation noise in the average when little is left
         kept = cost * (left / held) if held > 0 else 0.0
-        realized += (total - fee) * share - (cost - kept)
+        realized += total * share - (cost - kept)
         held, cost = left, kept
         if held <= DUST:
             held = cost = 0.0

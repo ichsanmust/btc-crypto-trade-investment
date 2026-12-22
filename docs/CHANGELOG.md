@@ -31,6 +31,7 @@ git log --oneline -- bot/cycle/detect.py
 - `6049445` Label LONG/SHORT di chart Cycle diganti bulatan di titik entry seperti di halaman Spot (hijau = untung, merah = rugi, biru = masih berjalan), supaya candle tidak tertutup. Keterangan muncul saat hover dan tetap terbuka saat diklik; tanggal keluar hari ke-40 pindah dari chart ke keterangan itu. Perhitungan sinyal tidak berubah. Deploy: lokal sejak 2026-12-23
 
 ### Perbaikan bug
+- `acac159` Transaksi Spot dicatat setelah fee, sesuai struk Indodax: jumlah BTC di BUY adalah yang diterima, dan nominal SELL adalah rupiah yang diterima. Rumus PNL, form, Export CSV, dan impor scanner ikut disesuaikan, dan data lama dikoreksi lewat dua file di `database/update/`. Detail: [fixes/2026-12-23-spot-setelah-fee.md](superpowers/fixes/2026-12-23-spot-setelah-fee.md). Deploy: data lokal sejak 2026-12-23, kode menunggu restart lokal
 - `64e9624` Angka R sinyal berjalan di halaman Cycle (keterangan bulatan dan kotak "Sinyal") mengikuti harga live tiap 10 detik; sebelumnya memakai close harian terakhir walau ditulis "sekarang". Sinyal, statistik, dan alert Telegram tidak berubah. Detail: [fixes/2026-12-23-r-harga-live.md](superpowers/fixes/2026-12-23-r-harga-live.md). Deploy: lokal sejak 2026-12-23
 
 ## 2026-12-22

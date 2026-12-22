@@ -499,16 +499,25 @@ function openForm(tx, opener) {
   const err = el("p", { class: "error", role: "alert" });
   let last = null;  // which amount the user typed last: only that one is sent, the API derives the other
 
+  const HINT = {
+    BUY: "Isi salah satu sesuai Received Amount di Indodax: BTC yang diterima, atau nilai rupiahnya (setelah fee). Yang lain dihitung otomatis.",
+    SELL: "Isi salah satu: jumlah BTC yang dijual, atau rupiah yang diterima (setelah fee). Yang lain dihitung otomatis.",
+  };
+  const hint = el("p", { class: "hint spot-hint", text: HINT[f.side.value] });
   const preview = () => {
-    const price = num(f.price.value);
+    // same rule as the API: BUY nominal = price x BTC received, SELL nominal = price x BTC - fee;
+    // without a typed amount an edit keeps its BTC
+    const price = num(f.price.value), fee = f.side.value === "SELL" ? num(f.fee.value) : 0;
+    hint.textContent = HINT[f.side.value];
     if (!(price > 0)) return;
-    if (last === "total") f.qty.value = toField(num(f.total.value) / price, 10);
-    if (last === "qty") f.total.value = toField(num(f.qty.value) * price, 2);
+    if (last === "total") { if (f.total.value) f.qty.value = toField((num(f.total.value) + fee) / price, 10); }
+    else if (f.qty.value) f.total.value = toField(num(f.qty.value) * price - fee, 2);
   };
   bindMoney(f.price, 4, preview);
   bindMoney(f.total, 2, () => { last = "total"; if (!f.total.value) f.qty.value = ""; preview(); });
   bindMoney(f.qty, 10, () => { last = "qty"; if (!f.qty.value) f.total.value = ""; preview(); });
-  bindMoney(f.fee, 2);
+  bindMoney(f.fee, 2, preview);
+  f.side.addEventListener("change", preview);
 
   const live = el("button", { type: "button", class: "linkbtn spot-live", text: "Pakai harga live", onclick: () => {
     const p = st.summary && st.summary.live_idr;
@@ -523,7 +532,7 @@ function openForm(tx, opener) {
       field("f-fee", "Fee (Rp)", f.fee),
       field("f-total", "Nominal (Rp)", f.total),
       field("f-qty", "Jumlah BTC", f.qty)),
-    el("p", { class: "hint spot-hint", text: "Isi salah satu, nominal Rp atau jumlah BTC. Yang lain dihitung dari harga." }),
+    hint,
     el("div", { class: "form-grid" },
       field("f-exchange", "Exchange", f.exchange),
       field("f-notes", "Catatan", f.notes)),

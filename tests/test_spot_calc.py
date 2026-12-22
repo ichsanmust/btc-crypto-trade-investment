@@ -47,7 +47,7 @@ def test_partial_sell_realizes_against_average_and_fee_not_double_counted():
     rows = [buy(1, 0.02, 20_000_000, 40_000), sell(2, 0.005, 6_000_000, 18_000)]
     s = summarize(rows, 1_100_000_000, None)
     avg = 20_040_000 / 0.02                      # 1_002_000_000
-    assert s.realized_pnl_idr == pytest.approx(6_000_000 - 18_000 - avg * 0.005)   # 972_000
+    assert s.realized_pnl_idr == pytest.approx(6_000_000 - avg * 0.005)   # nominal is net: fee already off
     assert s.held_qty == pytest.approx(0.015)
     assert s.cost_basis_idr == pytest.approx(avg * 0.015)
     assert s.avg_buy_idr == pytest.approx(avg)    # selling does not move the average
@@ -61,7 +61,7 @@ def test_partial_sell_realizes_against_average_and_fee_not_double_counted():
 def test_total_pnl_equals_cash_result_when_fully_sold():
     rows = [buy(1, 0.01, 10_000_000, 25_000), sell(2, 0.01, 11_000_000, 30_000)]
     s = summarize(rows, 1_200_000_000, 16_000)
-    cash = (11_000_000 - 30_000) - (10_000_000 + 25_000)
+    cash = 11_000_000 - (10_000_000 + 25_000)      # SELL nominal = received, BUY nominal + fee = paid
     assert s.realized_pnl_idr == cash and s.total_pnl_idr == cash
     assert s.held_qty == 0 and s.cost_basis_idr == 0 and s.avg_buy_idr is None
     assert s.floating_pnl_idr is None
@@ -147,7 +147,7 @@ def test_cycles_with_sell_fees_reset_to_zero():
             buy(3, 0.02, 20_000_000, 20_000), sell(4, 0.02, 19_000_000, 19_000)]
     s = summarize(rows, 1_000_000_000, None)
     assert s.held_qty == 0 and s.cost_basis_idr == 0
-    assert s.realized_pnl_idr == (11_000_000 - 11_000 - 10_010_000) + (19_000_000 - 19_000 - 20_020_000)
+    assert s.realized_pnl_idr == (11_000_000 - 10_010_000) + (19_000_000 - 20_020_000)
     assert s.total_pnl_idr == s.realized_pnl_idr and s.invested_idr == 30_030_000
 
 

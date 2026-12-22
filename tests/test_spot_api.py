@@ -81,6 +81,41 @@ def test_create_derives_quantity_or_total(c):
     assert tx["total_idr"] == 500_000 and tx["notes"] == "hi" and tx["exchange"] == "INDODAX"
 
 
+def test_amounts_follow_the_indodax_receipt(c):
+    """Example numbers in the shape of an Indodax receipt (fix 2026-12-23): the BUY fee comes out of the BTC,
+    the SELL fee out of the rupiah."""
+    b = post(c, price_idr=800_000_000, total_idr=998_000, fee_idr=2_000).json()    # order filled 1,000,000
+    assert b["quantity"] == 0.0012475
+    b2 = post(c, price_idr=800_000_000, quantity=0.0012475, fee_idr=2_000).json()
+    assert b2["total_idr"] == 998_000
+    s = post(c, side="SELL", executed_at="2026-01-02T00:00:00Z", price_idr=900_000_000, quantity=0.0012,
+             fee_idr=4_000).json()
+    assert s["total_idr"] == 1_076_000
+    d = c.get("/api/spot/summary").json()
+    assert d["invested_idr"] == 2_000_000 and d["total_sold_idr"] == 1_076_000
+
+
+def test_edit_keeps_quantity_and_follows_side_rule(c):
+    b = post(c, quantity=0.02, fee_idr=20_000).json()
+    assert b["total_idr"] == 20_000_000
+    s = post(c, side="SELL", executed_at="2026-01-02T00:00:00Z", quantity=0.01, fee_idr=30_000).json()
+    assert s["total_idr"] == 9_970_000
+    assert c.get("/api/spot/summary").json()["realized_pnl_idr"] == -40_000   # half the BUY fee + the SELL fee, once
+    put = lambda tx, **kw: c.put(f"/api/spot/transactions/{tx['id']}", json=kw, headers=ORIGIN).json()  # noqa: E731
+    r = put(b, fee_idr=50_000)
+    assert r["total_idr"] == 20_000_000 and r["quantity"] == 0.02     # BUY fee is not in the nominal
+    r = put(s, fee_idr=50_000)
+    assert r["total_idr"] == 9_950_000 and r["quantity"] == 0.01
+    r = put(s, price_idr=1_000_000_000, fee_idr=50_000, notes="x")
+    assert r["total_idr"] == 9_950_000 and r["quantity"] == 0.01      # saving the form again changes nothing
+    r = put(s, total_idr=4_950_000)
+    assert r["quantity"] == 0.005
+    r = put(s, side="BUY")
+    assert r["quantity"] == 0.005 and r["total_idr"] == 5_000_000
+    r = post(c, side="SELL", executed_at="2026-01-03T00:00:00Z", quantity=0.00001, fee_idr=20_000)
+    assert r.status_code == 422 and "fee" in r.json()["detail"]
+
+
 def test_naive_datetime_is_utc(c):
     assert post(c, quantity=1, executed_at="2026-01-01T00:00:00").json()["executed_ts"] == T0
     assert post(c, quantity=1, executed_at="2026-01-01T07:00:00+07:00").json()["executed_ts"] == T0
@@ -188,7 +223,7 @@ def test_csv_export(c):
     assert len(lines) == 4
     sell = lines[1].split(",")  # newest first
     assert sell[1] == "2026-01-03 07:00:00" and sell[2] == "SELL"
-    assert sell[7] == "19980000.00"  # total - fee
+    assert sell[7] == "19980000.00"  # money received: nominal is already net of the fee
     buy = lines[3].split(",")
     assert buy[1] == "2026-01-01 07:00:00" and buy[7] == "10000000.00"
 

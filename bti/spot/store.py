@@ -1,5 +1,7 @@
 """Spot ledger storage: list/get/create/update/delete of `spot_transactions`. Every change is checked
-against the whole ledger first (`check_ledger`), so a SELL can never exceed the BTC held at that time."""
+against the whole ledger first (`check_ledger`), so a SELL can never exceed the BTC held at that time.
+Amounts are after the fee, as on the Indodax receipt. BUY: quantity = BTC received, nominal = price x quantity.
+SELL: quantity = BTC sold, nominal = price x quantity - fee (rupiah received)."""
 from __future__ import annotations
 
 import time
@@ -13,7 +15,7 @@ from bti.models import SpotTransaction
 from bti.spot.calc import check_ledger
 
 NEED_AMOUNT = "Isi salah satu: nominal Rp atau jumlah BTC."
-NEED_POSITIVE = "Jumlah BTC dan nominal Rp harus lebih dari 0."
+NEED_POSITIVE = "Jumlah BTC dan nominal Rp (setelah dikurangi fee) harus lebih dari 0."
 P4, P10, P2 = Decimal("0.0001"), Decimal("0.0000000001"), Decimal("0.01")
 
 
@@ -55,16 +57,18 @@ def get(s: Session, tx_id: int) -> SpotTransaction | None:
     return s.get(SpotTransaction, tx_id)
 
 
-def _amounts(price, qty, total) -> tuple[Decimal, Decimal, Decimal]:
+def _amounts(side, price, qty, total, fee) -> tuple[Decimal, Decimal, Decimal]:
+    """Fill in the missing one of quantity and nominal (see the module docstring)."""
     price = _q(price, P4)
+    fee = _q(fee or 0, P2) if side.upper() == "SELL" else Decimal(0)   # a BUY fee is already out of the BTC
     if price <= 0:
         raise TxError("Harga harus lebih dari 0.")
     if qty is None and total is None:
         raise TxError(NEED_AMOUNT)
     if qty is None:
-        qty = Decimal(str(total)) / price
+        qty = (Decimal(str(total)) + fee) / price
     elif total is None:
-        total = Decimal(str(qty)) * price
+        total = Decimal(str(qty)) * price - fee
     qty, total = _q(qty, P10), _q(total, P2)
     if qty <= 0 or total <= 0:
         raise TxError(NEED_POSITIVE)
@@ -74,7 +78,7 @@ def _amounts(price, qty, total) -> tuple[Decimal, Decimal, Decimal]:
 def create(s: Session, *, side: str, executed_ts: int, price_idr, quantity=None, total_idr=None,
            fee_idr=0, exchange: str | None = None, notes: str | None = None,
            now: int | None = None) -> SpotTransaction:
-    price, qty, total = _amounts(price_idr, quantity, total_idr)
+    price, qty, total = _amounts(side, price_idr, quantity, total_idr, fee_idr)
     ts = int(time.time()) if now is None else now
     row = SpotTransaction(
         side=side.upper(), executed_ts=int(executed_ts), price_idr=price, quantity=qty, total_idr=total,
@@ -94,14 +98,13 @@ def update(s: Session, tx_id: int, *, side=None, executed_ts=None, price_idr=Non
     if row is None:
         return None
     price = price_idr if price_idr is not None else row.price_idr
+    fee = fee_idr if fee_idr is not None else row.fee_idr
     qty, total = quantity, total_idr
     if qty is None and total is None:
-        qty, total = row.quantity, (None if price_idr is not None else row.total_idr)
-        if total is None:
-            total = Decimal(str(qty)) * Decimal(str(price))  # price edited alone: total follows
-    elif qty is None:
-        qty = None  # total given: quantity derived
-    price, qty, total = _amounts(price, qty, total)
+        qty = row.quantity
+        if price_idr is None and fee_idr is None and side is None:
+            total = row.total_idr   # amounts untouched; otherwise the nominal follows price, fee and side
+    price, qty, total = _amounts(side or row.side, price, qty, total, fee)
     new = _view(row)
     new.price_idr, new.quantity, new.total_idr = price, qty, total
     if side is not None:
