@@ -23,6 +23,9 @@ WCL_WINDOW = (28, 32)  # weeks after the last confirmed WCL
 FOUR_YEAR_MONTHS = 48
 FOUR_YEAR_SPREAD = 3   # months either side
 BULL_MONTHS = 36       # theory: ~3 years from the 4-year low to the cycle top, then ~1 year down
+DCL60_MID = 60         # schedule layer: the next low is expected 60 days after the previous one
+DCL60_SEARCH = (40, 80)  # and is the lowest low in days 40-80 after it (our own rule, not a copy of any public chart)
+DCL60_BOX = 6          # half width in days of the box drawn around day 60
 MIN_DAILY = 120        # fewer closed daily candles than this: state not ready
 
 # Known 4-year cycle lows (date UTC, low). 2015 is before Binance data and is shown in the card only.
@@ -51,6 +54,15 @@ class WCL:
     gap_weeks: float | None
     confirmed: bool
     failed: bool = False        # a daily close below the WCL low before the next WCL
+
+
+@dataclass(frozen=True)
+class DCL60:
+    low_ts: int
+    low: float
+    gap_days: int | None
+    mid_ts: int | None          # previous low + 60 days, the day the schedule expected this low
+    final: bool                 # False while its search window (day 80) has not closed yet
 
 
 def _sma(closes: list[float]) -> list[float | None]:
@@ -116,6 +128,28 @@ def detect_dcl(daily: list[Candle]) -> list[DCL]:
         gap = None if k == 0 else (daily[m].time - daily[pts[k - 1][0]].time) // DAY
         out.append(DCL(daily[m].time, lows[m], daily[c].time if c is not None else None, gap, failed,
                        top_ts, translation))
+    return out
+
+
+def detect_dcl60(daily: list[Candle]) -> list[DCL60]:
+    """Schedule view of the daily cycle, for the chart only (no signal, stat or alert uses it): each
+    low is the lowest low in days 40-80 after the previous one. Final once day 80 has closed, and a
+    final low never moves; before that the lowest low so far is one non-final candidate."""
+    n = len(daily)
+    if n < FIRST_DCL_DAYS:
+        return []
+    lows = [c.low for c in daily]
+    m = _argmin(lows, 0, FIRST_DCL_DAYS - 1)
+    out = [DCL60(daily[m].time, lows[m], None, None, True)]
+    while m + DCL60_SEARCH[0] < n:
+        prev, end = m, m + DCL60_SEARCH[1]
+        final = end < n
+        m = _argmin(lows, prev + DCL60_SEARCH[0], min(end, n - 1))
+        prev_ts = daily[prev].time
+        out.append(DCL60(daily[m].time, lows[m], (daily[m].time - prev_ts) // DAY,
+                         prev_ts + DCL60_MID * DAY, final))
+        if not final:
+            break
     return out
 
 
@@ -245,10 +279,10 @@ def cycle_state(daily: list[Candle], now: int) -> dict:
     t_win = _window(_add_months(f_ts, BULL_MONTHS - FOUR_YEAR_SPREAD),
                     _add_months(f_ts, BULL_MONTHS + FOUR_YEAR_SPREAD), now)
     month = _months_between(f_ts, now)
-    state = {"ready": len(daily) >= MIN_DAILY, "dcl": [], "wcl": [], "four_year": four,
+    state = {"ready": len(daily) >= MIN_DAILY, "dcl": [], "wcl": [], "dcl60": [], "four_year": four,
              "signals": [], "zones": [], "signal_stats": None,
              "cycles": four_year_cycles(daily, [(f["ts"], f["low"]) for f in four], now),
-             "windows": {"dcl": None, "wcl": None, "four_year": f_win, "top": t_win},
+             "windows": {"dcl": None, "wcl": None, "dcl60": None, "four_year": f_win, "top": t_win},
              "now": {"dcl_day": None, "wcl_week": None, "four_year_month": month,
                      "phase": phase_at(now),   # None past the 4-year window: new low not entered
                      "failed": None, "translation_so_far": None}}
@@ -258,6 +292,10 @@ def cycle_state(daily: list[Candle], now: int) -> dict:
     wcls = detect_wcl(dcls, daily[-1].time, daily)
     state["dcl"] = [asdict(x) for x in dcls]
     state["wcl"] = [asdict(x) for x in wcls]
+    sched = detect_dcl60(daily)
+    state["dcl60"] = [asdict(x) for x in sched]
+    mid = [x for x in sched if x.final][-1].low_ts + DCL60_MID * DAY
+    state["windows"]["dcl60"] = _window(mid - DCL60_BOX * DAY, mid + DCL60_BOX * DAY, now)
     from bti.cycle.signals import replay_dcl, signal_stats, swing_signals, warning_zones
     rep = replay_dcl(daily)
     state["signals"] = swing_signals(daily, rep, phase_at)
