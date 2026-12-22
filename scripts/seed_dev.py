@@ -19,7 +19,10 @@ DEV_PASSWORD = "dev-cycle-2026"   # local test value only
 
 
 def main() -> int:
-    url = get_env().database_url
+    env = get_env()
+    if env.cookie_secure:   # HTTPS = a server; this password is public in the repo
+        raise SystemExit("ditolak: COOKIE_SECURE=true berarti server; pakai python -m bti.cli set-password")
+    url = env.database_url
     run_migrations(url)
     engine = make_engine(url)
     try:
