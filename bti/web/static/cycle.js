@@ -186,7 +186,20 @@ function xOf(ts) {
 function drawOverlay() {
   raf = 0;
   const host = $("overlay");
+  // The redraw replaces every node: keep the open signal tooltip and keyboard focus on the same dot.
+  const focused = host.contains(document.activeElement) ? document.activeElement.dataset.sig : null;
+  sigTip.redrawing = true;
+  sigDots.clear();
   host.replaceChildren();
+  paintOverlay(host);
+  if (focused && sigDots.has(focused)) sigDots.get(focused).node.focus({ preventScroll: true });
+  sigTip.redrawing = false;
+  if (sigTip.key == null) return;
+  if (sigDots.has(sigTip.key)) sigDots.get(sigTip.key).render();
+  else unpinTip();
+}
+
+function paintOverlay(host) {
   const st = view.st;
   if (!st || !view.bars.length) return;
   const w = host.clientWidth;
@@ -261,7 +274,15 @@ new ResizeObserver(scheduleOverlay).observe($("chart"));
 // ---- tooltip ----------------------------------------------------------------------------
 const HOVER_PX = 14;  // markers are small: accept the pointer this close (horizontally) to one
 
-function showTip(who, when, lines, x, y) {
+// Signal dot whose tooltip is open; a click pins it (as on the Spot page) until the next click.
+const sigTip = { key: null, pinned: false, redrawing: false };
+const sigDots = new Map();   // key -> { node, render } of the dots now on the chart
+
+function showTip(...args) {
+  if (!sigTip.pinned) renderTip(...args);
+}
+
+function renderTip(who, when, lines, x, y) {
   const tip = $("tip");
   tip.replaceChildren(
     el("div", { class: "tip-head" }, el("span", { class: "tip-who", text: who }),
@@ -271,12 +292,24 @@ function showTip(who, when, lines, x, y) {
   const host = $("chart");
   const left = Math.min(x + 14, host.clientWidth - tip.offsetWidth - 8);
   tip.style.left = `${Math.max(8, left)}px`;
-  tip.style.top = `${Math.max(8, y - tip.offsetHeight - 14)}px`;
+  const above = y - tip.offsetHeight - 14;
+  tip.style.top = `${above >= 8 ? above : Math.max(8, Math.min(y + 16, host.clientHeight - tip.offsetHeight - 8))}px`;
 }
 
 function hideTip() {
+  if (sigTip.pinned) return;
+  sigTip.key = null;
   $("tip").hidden = true;
 }
+
+function unpinTip() {
+  sigTip.pinned = false;
+  hideTip();
+}
+
+document.addEventListener("click", (ev) => {
+  if (sigTip.pinned && !ev.target.closest(".chart-tip")) unpinTip();
+});
 
 function nearestMarker(point) {
   // The marker sits under its bar's low: match on x within HOVER_PX, and on y from a little above
@@ -367,7 +400,7 @@ function signalTip(s) {
     lines.push(`keluar ${fmtDate(s.exit_ts)} (${s.reason}) di ${fmtPrice(s.exit)}`,
       `hasil ${s.r >= 0 ? "+" : ""}${fmtNum(s.r, 2)}R (${pct >= 0 ? "+" : ""}${fmtNum(pct, 1)}%)`);
   }
-  lines.push(long ? "keluar: close hari ke-40 siklus atau stop" : "keluar: saat DCL berikutnya terkonfirmasi atau stop");
+  lines.push(long ? `keluar: close hari ke-40 siklus${s.open ? ` (${fmtDate(s.dcl_ts + 40 * DAY)})` : ""} atau stop` : "keluar: saat DCL berikutnya terkonfirmasi atau stop");
   const L = maxLev(s);
   const liq = long ? s.entry * (1 - (1 / L - MAINT)) : s.entry * (1 + (1 / L - MAINT));
   lines.push(`leverage maks ${L}x: likuidasi isolated sekitar ${fmtPrice(liq)}, masih di luar stop (maintenance margin 0.5%, perkiraan)`);
@@ -378,11 +411,8 @@ function signalTip(s) {
 
 function drawSignals(host, st, w) {
   const h = host.clientHeight;
-  const placed = [];   // chip rectangles already drawn: a chip never covers another one
-  const free = (x, y, cw) => !placed.some((p) => x < p.x + p.w + 4 && p.x < x + cw + 4 && y < p.y + 20 && p.y < y + 20);
   const last = view.bars[view.bars.length - 1].time;
-  const order = [...(st.signals || [])].sort((a, b) => Number(b.open) - Number(a.open));   // running signal claims its chip spot first
-  for (const s of order) {
+  for (const s of st.signals || []) {
     if (!view.layers[s.side]) continue;
     const end = s.exit_ts ?? last;
     if (end < view.bars[0].time) continue;
@@ -397,28 +427,35 @@ function drawSignals(host, st, w) {
     host.append(box("risk", ye, ys), box("reward", ye, yb),
       el("div", { class: "cycle-sig-entry", style: `left:${left}px;width:${right - left}px;top:${ye}px` }));
     if (s.open && s.side === "long") drawPlan(host, s, right, w, ye, ys, yb);
-    if ((right - left < 26 || w < 500) && !s.open) continue;   // narrow box or phone: box only, no chip
-    const side = s.side.toUpperCase();
-    const r = `${s.r >= 0 ? "+" : "−"}${fmtNum(Math.abs(s.r), 1)}R`;
-    const label = s.open ? `${side} berjalan ${r}` : `${side} ${r}`;
-    const chipTop = s.side === "long" ? Math.max(20, Math.min(ye, yb) - 18) : Math.min(h - 20, Math.max(ye, yb) + 2);
-    const cw = label.length * 6.5 + 16;
-    const chipLeft = Math.max(0, Math.min(left, w - cw));   // keep it inside the plot
-    const dir = s.side === "long" ? -1 : 1;
-    const top0 = [0, 22, 44].map((d) => chipTop + dir * d).find((y) => y >= 20 && y <= h - 20 && free(chipLeft, y, cw));
-    if (top0 == null && !s.open) continue;    // no room: the box stays, the chip is left out
-    const chipY = top0 ?? chipTop;
-    placed.push({ x: chipLeft, y: chipY, w: cw });
-    const chip = el("button", { type: "button", class: `cycle-sig-chip ${s.side}${s.r > 0 ? " win" : ""}${s.open ? " open" : ""}`,
-      style: `left:${chipLeft}px;top:${chipY}px`, "aria-label": `${label}. ${signalTip(s).join(". ")}` },
-      label);
-    const show = () => showTip(`${side} swing${s.open ? " (berjalan)" : ""}`, fmtDate(s.entry_ts), signalTip(s), chipLeft, chipY);
-    chip.addEventListener("mouseenter", show);
-    chip.addEventListener("focus", show);
-    chip.addEventListener("mouseleave", hideTip);
-    chip.addEventListener("blur", hideTip);
-    host.append(chip);
+    drawSignalDot(host, s, x1, w, h);
   }
+}
+
+// Ring at the entry candle and price, same look as the Spot page; details on hover, focus or click.
+function drawSignalDot(host, s, x, w, h) {
+  const y = series.priceToCoordinate(s.entry);
+  if (barTime(s.entry_ts, view.tf) < view.bars[0].time || x < 0 || x > w || y == null || y < 0 || y > h) return;
+  const key = `${s.side}:${s.entry_ts}`;
+  const title = `${s.side.toUpperCase()} swing${s.open ? " (berjalan)" : ""}`;
+  const lines = signalTip(s);
+  const node = el("button", { type: "button", "data-sig": key,
+    class: `chart-dot ${s.open ? "dot-entry" : s.r > 0 ? "dot-exit-up" : "dot-exit-down"}`,
+    style: `left:${x}px;top:${y}px`, "aria-label": `${title}, ${fmtDate(s.entry_ts)}. ${lines.join(". ")}` });
+  const render = () => { sigTip.key = key; renderTip(title, fmtDate(s.entry_ts), lines, x, y); };
+  const show = () => { if (!sigTip.pinned && !sigTip.redrawing) render(); };
+  const hide = () => { if (!sigTip.redrawing) hideTip(); };
+  node.addEventListener("mouseenter", show);
+  node.addEventListener("focus", show);
+  node.addEventListener("mouseleave", hide);
+  node.addEventListener("blur", hide);
+  node.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    if (sigTip.pinned && sigTip.key === key) { unpinTip(); return; }
+    sigTip.pinned = true;
+    render();
+  });
+  sigDots.set(key, { node, render });
+  host.append(node);
 }
 
 // Running long: dashed box from today to the planned exit (close of day 40 after the DCL low).
@@ -431,12 +468,6 @@ function drawPlan(host, s, from, w, ye, ys, yb) {
   host.append(
     el("div", { class: "cycle-sig-plan", style: `left:${from}px;width:${right - from}px;top:${top}px;height:${Math.max(1, bottom - top)}px` }),
     el("div", { class: "cycle-sig-entry plan", style: `left:${from}px;width:${right - from}px;top:${ye}px` }));
-  const text = `keluar hari ke-40 · ${fmtDate(exitTs)}`;
-  const off = x2 > w;   // exit beyond the visible range: tag at the right edge, pointing on
-  const fits = right + 4 + text.length * 6.5 + 12 <= w;
-  if (!off && !fits) return;   // crowded (daily/weekly view): the card and tooltip carry the date
-  host.append(el("span", { class: `cycle-sig-plan-tag${off ? " edge" : ""}`, style: `left:${off ? w : right + 4}px;top:${ye - 8}px`,
-    text: `${text}${off ? " →" : ""}` }));
 }
 
 function drawZones(host, st, w) {
