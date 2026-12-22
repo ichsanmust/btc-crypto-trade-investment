@@ -28,5 +28,9 @@
 - Brief subagent harus padat dan lengkap supaya subagent tidak menjelajah repo sendiri: teks task dari plan (bukan seluruh plan), file dan baris yang relevan, keputusan yang sudah diambil, perintah test, dan apa yang harus dilaporkan balik.
 - Task berikutnya dengan model yang sama dan file yang berkaitan dikirim ke subagent yang sudah ada lewat SendMessage, bukan subagent baru, supaya konteksnya terpakai ulang. Subagent baru hanya untuk model yang berbeda, area kode yang lain, atau saat konteks subagent lama sudah terlalu panjang.
 
+## Perubahan database
+- Setiap perubahan tabel, kolom, atau data punya file bertanggal sampai menit di `database/update/`, dibuat dengan `.venv/bin/python scripts/db.py new <nama>` (struktur: buat migrasi Alembic dulu, lalu tambah `--revision <revisi>`). Aturan lengkap: [`database/README.md`](database/README.md).
+- Repo ini publik: file `database/init/*_full.sql.gz`, rahasia, dan transaksi pribadi tidak boleh di-commit.
+
 ## Test
 - Jalankan `.venv/bin/pytest` sebelum minta persetujuan merge.

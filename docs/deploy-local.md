@@ -214,6 +214,7 @@ Saat Mac tidur, harga dan chart berhenti. Setelah aplikasi hidup lagi, harga kem
 ```bash
 git pull
 .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python scripts/db.py apply   # file baru di database/update/
 ```
 
 Lalu restart aplikasi: cara A Ctrl+C dan jalankan lagi; cara B `scripts/local.sh restart`. Migrasi database jalan otomatis saat aplikasi start.
@@ -230,7 +231,7 @@ PW=$(grep ^DATABASE_URL= .env | sed -E 's#.*://[^:]+:([^@]+)@.*#\1#')
 unset PW
 mkdir -p ~/btc-trade-investment-backup
 DUMP=$(command -v mysqldump || echo /usr/local/mysql/bin/mysqldump)
-"$DUMP" --defaults-extra-file=$HOME/.btc-ti-backup.cnf --single-transaction btc_trade_investment | gzip > ~/btc-trade-investment-backup/btc_trade_investment_$(date +%F).sql.gz
+"$DUMP" --defaults-extra-file=$HOME/.btc-ti-backup.cnf --single-transaction --no-tablespaces btc_trade_investment | gzip > ~/btc-trade-investment-backup/btc_trade_investment_$(date +%F).sql.gz
 ls -lh ~/btc-trade-investment-backup | tail -n 3
 ```
 

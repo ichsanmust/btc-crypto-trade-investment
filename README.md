@@ -58,6 +58,8 @@ Transaksi BTCIDR yang sudah dicatat di mexc-ai-setup-scanner bisa disalin sekali
 - Lokal di macOS (manual atau layanan launchd): [`docs/deploy-local.md`](docs/deploy-local.md)
 - VPS baru (kosong, MySQL, Caddy, HTTPS via sslip.io, systemd): [`docs/deploy-vps.md`](docs/deploy-vps.md)
 - VPS yang sudah menjalankan app lain (btc-ai-bot di port 8000): [`docs/deploy-vps-existing.md`](docs/deploy-vps-existing.md)
+- Prompt siap pakai untuk Claude CLI di VPS (deploy pertama dan update rutin): [`docs/prompt-agent-vps.md`](docs/prompt-agent-vps.md)
+- Backup awal dan update database bertanggal: [`database/README.md`](database/README.md)
 
 Contoh file: [`deploy/btc-trade-investment.service`](deploy/btc-trade-investment.service) dan [`deploy/Caddyfile.example`](deploy/Caddyfile.example).
 

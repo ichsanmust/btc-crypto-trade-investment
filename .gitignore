@@ -9,3 +9,8 @@ data/
 *.db
 .DS_Store
 .claude/
+# database/: hanya skema dan file update yang boleh masuk git; dump berisi rahasia
+database/init/*
+!database/init/*_schema.sql
+!database/init/.gitkeep
+*.sql.gz
