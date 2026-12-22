@@ -25,6 +25,18 @@ git log --oneline -- bot/cycle/detect.py
 
 ---
 
+## 2026-12-22
+
+### Fitur
+- `307ac1b` Folder `database/`: `init/` untuk backup awal (skema masuk git, isi lengkap hanya di Mac karena repo publik) dan `update/` untuk perubahan tabel atau data dengan nama file sampai menit. Skrip `scripts/db.py` membuat backup, membuat file update, dan menjalankan yang tertunda satu kali saja (dicatat di tabel `db_updates`). Detail: [database/README.md](../database/README.md). Deploy: belum
+
+### Perbaikan bug
+- `307ac1b` `scripts/seed_dev.py` menolak jalan bila `COOKIE_SECURE=true`, supaya akun `dev` dengan password yang tertulis di repo publik tidak terpasang di VPS. Deploy: belum
+
+### Dokumen
+- Panduan VPS: langkah impor database, cek akses Indodax dan Telegram, backup sebelum update, izin folder backup 700, password database tidak lagi muncul di daftar proses, `mysqldump --no-tablespaces` (tanpa pesan error PROCESS), dan batas ukuran request 1 MB di Caddy.
+- [`prompt-agent-vps.md`](prompt-agent-vps.md): prompt Claude CLI di VPS untuk deploy pertama (VPS baru atau existing) dan update rutin.
+
 ## 2026-12-19
 
 ### Fitur

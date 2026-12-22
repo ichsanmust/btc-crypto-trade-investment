@@ -53,6 +53,9 @@ curl -s -o /dev/null -w "bot lama lokal: %{http_code}\n" http://127.0.0.1:8000/a
 curl -s -o /dev/null -w "bot lama publik: %{http_code}\n" https://btc.<IP_VPS>.sslip.io/login
 sudo cat /etc/caddy/Caddyfile
 sudo ufw status
+curl -s -o /dev/null -w "data-api.binance.vision: %{http_code}\n" --max-time 8 https://data-api.binance.vision/api/v3/ping || echo "data-api.binance.vision: GAGAL"
+curl -s -o /dev/null -w "indodax.com: %{http_code}\n" --max-time 8 https://indodax.com/api/summaries || echo "indodax.com: GAGAL"
+curl -s -o /dev/null -w "api.telegram.org: %{http_code}\n" --max-time 8 https://api.telegram.org || echo "api.telegram.org: GAGAL"
 id btcti 2>/dev/null; ls -d /opt/btc-trade-investment 2>/dev/null
 sudo mysql -e "SHOW DATABASES LIKE 'btc_trade_investment'; SELECT user,host FROM mysql.user WHERE user='btc_ti_user';"
 ```
@@ -65,6 +68,7 @@ Ganti `<IP_VPS>` dengan IP publik VPS sebelum menjalankan perintah ini.
 - Port **8002** sudah dipakai proses lain → pilih port kosong lain (jangan 8000 atau 8001), lalu pakai port itu di `APP_PORT` (Tahap 2) dan di blok Caddy (Tahap 5).
 - `btc-ai-bot`, `caddy`, atau `mysql` tidak `active`, atau bot lama tidak menjawab: jangan lanjut; masalah bot lama bukan bagian tugas ini.
 - `/etc/caddy/Caddyfile` sudah punya blok `ti.<IP_VPS>.sslip.io`, atau user `btcti` / folder `/opt/btc-trade-investment` / database `btc_trade_investment` sudah ada (instalasi sebelumnya): tanyakan apakah dilanjutkan atau dibersihkan dulu.
+- `data-api.binance.vision` atau `indodax.com` bukan 200: harga, chart Cycle, atau halaman Spot tidak terisi (Indodax bisa memblokir IP datacenter). Laporkan ke pemilik.
 - `free -h` kolom *available* < 400 MB: usulkan swap (lihat Lampiran A) dan tunggu persetujuan.
 - `sudo mysql` gagal (root MySQL tidak memakai auth socket): minta pemilik menjalankan perintah Tahap 2 sendiri dengan password root MySQL.
 
@@ -103,19 +107,51 @@ ALTER USER 'btc_ti_user'@'127.0.0.1' IDENTIFIED BY '${DB_PW}';
 GRANT ALL PRIVILEGES ON btc_trade_investment.* TO 'btc_ti_user'@'127.0.0.1';
 FLUSH PRIVILEGES;
 SQL
-sudo -u btcti cp .env.example .env
-sudo -u btcti sed -i \
-  -e "s#^DATABASE_URL=.*#DATABASE_URL=mysql+pymysql://btc_ti_user:${DB_PW}@127.0.0.1:3306/btc_trade_investment?charset=utf8mb4#" \
-  -e "s#^APP_HOST=.*#APP_HOST=127.0.0.1#" \
-  -e "s#^APP_PORT=.*#APP_PORT=8002#" \
-  -e "s#^COOKIE_SECURE=.*#COOKIE_SECURE=true#" \
-  .env
-sudo chmod 600 .env
+sudo install -m 600 -o btcti -g btcti .env.example .env
+sudo -u btcti sed -i -f - .env <<SED
+s#^DATABASE_URL=.*#DATABASE_URL=mysql+pymysql://btc_ti_user:${DB_PW}@127.0.0.1:3306/btc_trade_investment?charset=utf8mb4#
+s#^APP_HOST=.*#APP_HOST=127.0.0.1#
+s#^APP_PORT=.*#APP_PORT=8002#
+s#^COOKIE_SECURE=.*#COOKIE_SECURE=true#
+SED
 unset DB_PW
-sudo -u btcti .venv/bin/python -m alembic upgrade head
 ```
 
-Ganti `APP_PORT=8002` bila Tahap 0 memilih port lain. Cek tanpa membuka rahasia:
+Ganti `APP_PORT=8002` bila Tahap 0 memilih port lain.
+
+### Isi database: impor dari Mac, atau mulai kosong
+
+Tanyakan pemilik. **Impor hanya untuk pemasangan pertama ke database kosong**: file dump memuat `DROP TABLE`, jadi mengimpornya ke database yang sudah dipakai menghapus data di VPS.
+
+Pemilik mengirim file dari Mac (file ini berisi rahasia dan sengaja tidak ada di git):
+
+```bash
+scp "database/init/<waktu>_full.sql.gz" <user_ssh>@<IP_VPS>:btcti_full.sql.gz
+```
+
+Agent mengimpor di VPS. Blok ini berhenti sendiri bila database tidak kosong:
+
+```bash
+FILE="$HOME/btcti_full.sql.gz"
+chmod 600 "$FILE"
+N="$(sudo mysql -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='btc_trade_investment'")"
+if [ "$N" != "0" ]; then echo "STOP: database berisi $N tabel, impor dibatalkan"
+elif ! gunzip -t "$FILE"; then echo "STOP: file rusak"
+elif (set -o pipefail; gunzip -c "$FILE" | sudo mysql btc_trade_investment); then echo "impor OK"
+else echo "STOP: impor gagal"; fi
+```
+
+Lalu, baik impor maupun mulai kosong, jalankan migrasi dan update database:
+
+```bash
+cd /opt/btc-trade-investment
+sudo -u btcti .venv/bin/python -m alembic upgrade head
+sudo -u btcti .venv/bin/python scripts/db.py apply
+```
+
+Setelah impor: akun login sama dengan di Mac (tahap Akun Login dilewati), dan token Telegram ikut terbawa. Pemilik mematikan saklar alert Cycle di aplikasi Mac supaya alert tidak terkirim dua kali. Setelah pemilik memastikan datanya benar, hapus `~/btcti_full.sql.gz` di VPS.
+
+Cek tanpa membuka rahasia:
 
 ```bash
 sudo grep -oE '^[A-Z_]+=' /opt/btc-trade-investment/.env | tr '\n' ' '; echo
@@ -166,6 +202,9 @@ sudo tee -a /etc/caddy/Caddyfile >/dev/null <<'CADDY'
 # BTC Crypto Trade and Investment (info saja) - ditambahkan berdampingan dengan btc-ai-bot
 ti.<IP_VPS>.sslip.io {
     encode gzip
+    request_body {
+        max_size 1MB
+    }
     reverse_proxy 127.0.0.1:8002
 }
 CADDY
@@ -206,13 +245,20 @@ Harus: health aplikasi `"status":"ok"` dengan `db` = true; alamat publik `200`; 
 
 ```bash
 cd /opt/btc-trade-investment
-sudo -u btcti git pull
+sudo -u btcti git status --short        # harus kosong
+sudo -u btcti git rev-parse --short HEAD   # catat: versi untuk rollback
+sudo -u btcti .venv/bin/python scripts/db.py backup --full-only --out data/backups
+sudo -u btcti git pull --ff-only
 sudo -u btcti .venv/bin/pip install -r requirements.txt
+sudo -u btcti .venv/bin/python scripts/db.py status
+sudo -u btcti .venv/bin/python scripts/db.py apply
 sudo systemctl restart btc-trade-investment
-curl -s http://127.0.0.1:8002/api/health; echo
+sleep 8; curl -s http://127.0.0.1:8002/api/health; echo
 ```
 
-Migrasi database jalan otomatis saat aplikasi start. Hanya service `btc-trade-investment` yang direstart; bot lama tidak terpengaruh.
+Jalankan satu per satu dan berhenti bila ada yang gagal. `db.py apply` menjalankan file baru di `database/update/` (lihat [`database/README.md`](../database/README.md)); migrasi yang belum jalan juga otomatis dijalankan saat aplikasi start. Prompt siap pakai untuk agent: [`prompt-agent-vps.md`](prompt-agent-vps.md).
+
+Hanya service `btc-trade-investment` yang direstart; bot lama tidak terpengaruh.
 
 ---
 
@@ -221,16 +267,14 @@ Migrasi database jalan otomatis saat aplikasi start. Hanya service `btc-trade-in
 Terpisah dari backup bot lama (folder, file kredensial, dan baris cron sendiri). File kredensial memakai password dari `.env` tanpa mencetaknya:
 
 ```bash
-sudo mkdir -p /opt/backups/btc-trade-investment
-PW="$(sudo grep '^DATABASE_URL=' /opt/btc-trade-investment/.env | sed -E 's#.*://[^:]+:([^@]+)@.*#\1#')"
-sudo bash -c "umask 077; printf '[client]\nhost=127.0.0.1\nuser=btc_ti_user\npassword=%s\n' '$PW' > /root/.btc-ti-backup.cnf"
-unset PW
+sudo install -d -m 700 /opt/backups/btc-trade-investment
+sudo bash -c 'umask 077; PW="$(grep "^DATABASE_URL=" /opt/btc-trade-investment/.env | sed -E "s#.*://[^:]+:([^@]+)@.*#\1#")"; printf "[client]\nhost=127.0.0.1\nuser=btc_ti_user\npassword=%s\n" "$PW" > /root/.btc-ti-backup.cnf'
 ```
 
 Tambahkan **satu baris baru** di crontab root secara non-interaktif; baris backup bot lama tetap utuh:
 
 ```bash
-LINE='30 3 * * * bash -o pipefail -c '"'"'mysqldump --defaults-extra-file=/root/.btc-ti-backup.cnf --single-transaction btc_trade_investment | gzip > /opt/backups/btc-trade-investment/btc_$(date +\%F).sql.gz && find /opt/backups/btc-trade-investment -name "*.sql.gz" -mtime +14 -delete'"'"''
+LINE='30 3 * * * bash -o pipefail -c '"'"'umask 077; mysqldump --defaults-extra-file=/root/.btc-ti-backup.cnf --single-transaction --no-tablespaces btc_trade_investment | gzip > /opt/backups/btc-trade-investment/btc_$(date +\%F).sql.gz && find /opt/backups/btc-trade-investment -name "*.sql.gz" -mtime +14 -delete'"'"''
 ( sudo crontab -l 2>/dev/null | grep -v 'btc_trade_investment' ; echo "$LINE" ) | sudo crontab -
 sudo crontab -l
 ```

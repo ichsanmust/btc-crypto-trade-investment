@@ -47,6 +47,8 @@ systemctl is-active mysql caddy nginx apache2 2>/dev/null || true
 sudo ufw status || true
 id btcti 2>/dev/null; ls -d /opt/btc-trade-investment 2>/dev/null || true
 curl -s -o /dev/null -w "data-api.binance.vision: %{http_code}\n" --max-time 8 https://data-api.binance.vision/api/v3/ping || echo "data-api.binance.vision: GAGAL"
+curl -s -o /dev/null -w "indodax.com: %{http_code}\n" --max-time 8 https://indodax.com/api/summaries || echo "indodax.com: GAGAL"
+curl -s -o /dev/null -w "api.telegram.org: %{http_code}\n" --max-time 8 https://api.telegram.org || echo "api.telegram.org: GAGAL"
 ```
 
 **STOP dan tanyakan pemilik bila:**
@@ -60,6 +62,7 @@ curl -s -o /dev/null -w "data-api.binance.vision: %{http_code}\n" --max-time 8 h
 - SSH memakai port selain 22 (lihat baris `sshd`): di Tahap 1 izinkan **port itu** di `ufw`, bukan hanya `OpenSSH`.
 - User `btcti` atau folder `/opt/btc-trade-investment` sudah ada (instalasi sebelumnya).
 - `data-api.binance.vision` gagal: harga dan data Cycle tidak akan jalan; tanyakan pemilik.
+- `indodax.com` bukan 200: harga dan chart halaman Spot kosong (Indodax bisa memblokir IP datacenter); transaksi tetap tersimpan. Laporkan ke pemilik.
 - `free -h` kolom *available* < 300 MB: usulkan swap 2 GB (lihat Lampiran A).
 
 ---
@@ -116,17 +119,47 @@ ALTER USER 'btc_ti_user'@'127.0.0.1' IDENTIFIED BY '${DB_PW}';
 GRANT ALL PRIVILEGES ON btc_trade_investment.* TO 'btc_ti_user'@'127.0.0.1';
 FLUSH PRIVILEGES;
 SQL
-sudo -u btcti cp .env.example .env
-sudo -u btcti sed -i \
-  -e "s#^DATABASE_URL=.*#DATABASE_URL=mysql+pymysql://btc_ti_user:${DB_PW}@127.0.0.1:3306/btc_trade_investment?charset=utf8mb4#" \
-  -e "s#^APP_HOST=.*#APP_HOST=127.0.0.1#" \
-  -e "s#^APP_PORT=.*#APP_PORT=8002#" \
-  -e "s#^COOKIE_SECURE=.*#COOKIE_SECURE=true#" \
-  .env
-sudo chmod 600 .env
+sudo install -m 600 -o btcti -g btcti .env.example .env
+sudo -u btcti sed -i -f - .env <<SED
+s#^DATABASE_URL=.*#DATABASE_URL=mysql+pymysql://btc_ti_user:${DB_PW}@127.0.0.1:3306/btc_trade_investment?charset=utf8mb4#
+s#^APP_HOST=.*#APP_HOST=127.0.0.1#
+s#^APP_PORT=.*#APP_PORT=8002#
+s#^COOKIE_SECURE=.*#COOKIE_SECURE=true#
+SED
 unset DB_PW
-sudo -u btcti .venv/bin/python -m alembic upgrade head
 ```
+
+### Isi database: impor dari Mac, atau mulai kosong
+
+Tanyakan pemilik. **Impor hanya untuk pemasangan pertama ke database kosong**: file dump memuat `DROP TABLE`, jadi mengimpornya ke database yang sudah dipakai menghapus data di VPS.
+
+Pemilik mengirim file dari Mac (file ini berisi rahasia dan sengaja tidak ada di git):
+
+```bash
+scp "database/init/<waktu>_full.sql.gz" <user_ssh>@<IP_VPS>:btcti_full.sql.gz
+```
+
+Agent mengimpor di VPS. Blok ini berhenti sendiri bila database tidak kosong:
+
+```bash
+FILE="$HOME/btcti_full.sql.gz"
+chmod 600 "$FILE"
+N="$(sudo mysql -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='btc_trade_investment'")"
+if [ "$N" != "0" ]; then echo "STOP: database berisi $N tabel, impor dibatalkan"
+elif ! gunzip -t "$FILE"; then echo "STOP: file rusak"
+elif (set -o pipefail; gunzip -c "$FILE" | sudo mysql btc_trade_investment); then echo "impor OK"
+else echo "STOP: impor gagal"; fi
+```
+
+Lalu, baik impor maupun mulai kosong, jalankan migrasi dan update database:
+
+```bash
+cd /opt/btc-trade-investment
+sudo -u btcti .venv/bin/python -m alembic upgrade head
+sudo -u btcti .venv/bin/python scripts/db.py apply
+```
+
+Setelah impor: akun login sama dengan di Mac (tahap Akun Login dilewati), dan token Telegram ikut terbawa. Pemilik mematikan saklar alert Cycle di aplikasi Mac supaya alert tidak terkirim dua kali. Setelah pemilik memastikan datanya benar, hapus `~/btcti_full.sql.gz` di VPS.
 
 Cek tanpa membuka rahasia (nama variabel dan daftar tabel saja):
 
@@ -135,7 +168,7 @@ sudo grep -oE '^[A-Z_]+=' /opt/btc-trade-investment/.env | tr '\n' ' '; echo
 cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -c "from sqlalchemy import create_engine, inspect; from bti.config import get_env; print(sorted(inspect(create_engine(get_env().database_url)).get_table_names()))"
 ```
 
-Skema dibuat oleh migrasi Alembic; tidak ada file SQL untuk diimpor. `.env` hanya berisi `DATABASE_URL`, `APP_HOST`, `APP_PORT`, `COOKIE_SECURE`.
+Skema dibuat oleh migrasi Alembic atau file impor di atas. `.env` hanya berisi `DATABASE_URL`, `APP_HOST`, `APP_PORT`, `COOKIE_SECURE`.
 
 **Telegram (opsional, pemilik):** tidak diisi di `.env`. Setelah aplikasi jalan (Tahap 6), pemilik membuka **Setting**, mengisi token bot dan chat id, lalu menekan **Tes koneksi**. Saklar alert Cycle ada di Setting dan default-nya mati.
 
@@ -201,6 +234,9 @@ Hasilnya `/etc/caddy/Caddyfile`:
 ```caddy
 203.0.113.10.sslip.io {
     encode gzip
+    request_body {
+        max_size 1MB
+    }
     reverse_proxy 127.0.0.1:8002
 }
 ```
@@ -239,16 +275,14 @@ Setelah mengisi atau mengubah `.env`: `sudo systemctl restart btc-trade-investme
 File kredensial root-only memakai password dari `.env` tanpa mencetaknya, lalu satu baris cron ditambahkan secara non-interaktif:
 
 ```bash
-sudo mkdir -p /opt/backups/btc-trade-investment
-PW="$(sudo grep '^DATABASE_URL=' /opt/btc-trade-investment/.env | sed -E 's#.*://[^:]+:([^@]+)@.*#\1#')"
-sudo bash -c "umask 077; printf '[client]\nhost=127.0.0.1\nuser=btc_ti_user\npassword=%s\n' '$PW' > /root/.btc-ti-backup.cnf"
-unset PW
-LINE='0 3 * * * bash -o pipefail -c '"'"'mysqldump --defaults-extra-file=/root/.btc-ti-backup.cnf --single-transaction btc_trade_investment | gzip > /opt/backups/btc-trade-investment/btc_$(date +\%F).sql.gz && find /opt/backups/btc-trade-investment -name "*.sql.gz" -mtime +14 -delete'"'"''
+sudo install -d -m 700 /opt/backups/btc-trade-investment
+sudo bash -c 'umask 077; PW="$(grep "^DATABASE_URL=" /opt/btc-trade-investment/.env | sed -E "s#.*://[^:]+:([^@]+)@.*#\1#")"; printf "[client]\nhost=127.0.0.1\nuser=btc_ti_user\npassword=%s\n" "$PW" > /root/.btc-ti-backup.cnf'
+LINE='0 3 * * * bash -o pipefail -c '"'"'umask 077; mysqldump --defaults-extra-file=/root/.btc-ti-backup.cnf --single-transaction --no-tablespaces btc_trade_investment | gzip > /opt/backups/btc-trade-investment/btc_$(date +\%F).sql.gz && find /opt/backups/btc-trade-investment -name "*.sql.gz" -mtime +14 -delete'"'"''
 ( sudo crontab -l 2>/dev/null | grep -v 'btc_trade_investment' ; echo "$LINE" ) | sudo crontab -
 sudo crontab -l
 ```
 
-Backup jam 03:00, simpan 14 hari. `pipefail` membuat dump yang gagal berhenti sebelum rotasi, jadi backup lama tidak ikut terhapus. Uji sekali: `sudo bash -o pipefail -c 'mysqldump --defaults-extra-file=/root/.btc-ti-backup.cnf --single-transaction btc_trade_investment | gzip > /tmp/btc_ti_test.sql.gz' && ls -lh /tmp/btc_ti_test.sql.gz`. Sebaiknya salin berkala ke luar VPS.
+Backup jam 03:00, simpan 14 hari. `pipefail` membuat dump yang gagal berhenti sebelum rotasi, jadi backup lama tidak ikut terhapus. Uji sekali: `sudo bash -o pipefail -c 'umask 077; mysqldump --defaults-extra-file=/root/.btc-ti-backup.cnf --single-transaction --no-tablespaces btc_trade_investment | gzip > /opt/backups/btc-trade-investment/uji.sql.gz' && sudo ls -lh /opt/backups/btc-trade-investment/uji.sql.gz`. Sebaiknya salin berkala ke luar VPS.
 
 ---
 
@@ -256,13 +290,18 @@ Backup jam 03:00, simpan 14 hari. `pipefail` membuat dump yang gagal berhenti se
 
 ```bash
 cd /opt/btc-trade-investment
-sudo -u btcti git pull
+sudo -u btcti git status --short        # harus kosong
+sudo -u btcti git rev-parse --short HEAD   # catat: versi untuk rollback
+sudo -u btcti .venv/bin/python scripts/db.py backup --full-only --out data/backups
+sudo -u btcti git pull --ff-only
 sudo -u btcti .venv/bin/pip install -r requirements.txt
+sudo -u btcti .venv/bin/python scripts/db.py status
+sudo -u btcti .venv/bin/python scripts/db.py apply
 sudo systemctl restart btc-trade-investment
 sleep 8; curl -s http://127.0.0.1:8002/api/health; echo
 ```
 
-Migrasi database jalan otomatis saat aplikasi start.
+Jalankan satu per satu dan berhenti bila ada yang gagal. `db.py apply` menjalankan file baru di `database/update/` (lihat [`database/README.md`](../database/README.md)); migrasi yang belum jalan juga otomatis dijalankan saat aplikasi start. Prompt siap pakai untuk agent: [`prompt-agent-vps.md`](prompt-agent-vps.md).
 
 ---
 
