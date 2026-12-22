@@ -15,7 +15,7 @@ const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const $ = (id) => document.getElementById(id);
 const LAYERS_KEY = "btcti.cycle.layers";
 const LIVE_MS = 10000;
-const LAYER_DEFAULT = { dcl: true, wcl: true, wdcl: true, wwcl: true, y4: true, phase: true, long: true, short: true, zone: true };
+const LAYER_DEFAULT = { dcl: true, dcl60: true, wcl: true, wdcl: true, wwcl: true, y4: true, phase: true, long: true, short: true, zone: true };
 function loadLayers() {
   try { return { ...LAYER_DEFAULT, ...JSON.parse(localStorage.getItem(LAYERS_KEY) || "{}") }; }
   catch { return { ...LAYER_DEFAULT }; }
@@ -66,7 +66,7 @@ const series = chart.addCandlestickSeries({
 function futureEnd() {
   const w = view.st && view.st.windows;
   if (!w) return null;
-  return Math.max(...["dcl", "wcl", "four_year", "top"].map((k) => (w[k] ? w[k].end : 0)));
+  return Math.max(...["dcl", "wcl", "dcl60", "four_year", "top"].map((k) => (w[k] ? w[k].end : 0)));
 }
 
 function render(keepRange) {
@@ -126,6 +126,11 @@ function lowestBarOfDay(dayTs) {
   return best ? best.time : barTime(dayTs, view.tf);
 }
 
+// Dates next to the 60-day markers need room: lows can be 40 days apart, a label is about 75 px wide.
+function s60Labels() {
+  return chart.timeScale().options().barSpacing * (DAY / STEP[view.tf]) * 40 >= 75;
+}
+
 function renderMarkers() {
   view.markerInfo = new Map();
   const st = view.st;
@@ -147,6 +152,20 @@ function renderMarkers() {
       text: (w.confirmed ? "WCL" : "WCL?") + (w.failed ? " ✕" : ""), size: 2 });
     const bar = view.bars.find((c) => c.time === t);
     view.markerInfo.set(t, { d, w, barLow: bar ? bar.low : d.low });
+  }
+  view.s60Text = s60Labels();
+  for (const s of view.layers.dcl60 ? st.dcl60 || [] : []) {
+    const t = intraday ? lowestBarOfDay(s.low_ts) : barTime(s.low_ts, view.tf);
+    if (t < first || t > last) continue;
+    const name = s.final ? "DCL60" : "DCL60?";
+    out.push({ time: t + WIB, position: "belowBar", shape: "arrowUp", color: C.sched, size: 1,
+      text: view.s60Text ? `${name} ${fmtDate(s.low_ts, false)}` : "" });
+    if (view.s60Text && s.mid_ts) {   // size 0: text only, stacked under the arrow
+      out.push({ time: t + WIB, position: "belowBar", shape: "circle", color: C.muted, size: 0, text: `mid ${fmtDate(s.mid_ts, false)}` });
+    }
+    const had = view.markerInfo.get(t);
+    const bar = view.bars.find((c) => c.time === t);
+    view.markerInfo.set(t, { ...(had || {}), s, barLow: bar ? bar.low : s.low });
   }
   out.sort((a, b) => a.time - b.time);
   series.setMarkers(out);
@@ -172,11 +191,11 @@ function drawOverlay() {
   if (!st || !view.bars.length) return;
   const w = host.clientWidth;
   const first = view.bars[0].time;
-  const on = { dcl: view.layers.wdcl, wcl: view.layers.wwcl, four_year: view.layers.y4, top: view.layers.phase };
+  const on = { dcl: view.layers.wdcl, wcl: view.layers.wwcl, dcl60: view.layers.dcl60, four_year: view.layers.y4, top: view.layers.phase };
   if (view.layers.zone) drawZones(host, st, w);
   if (view.layers.long || view.layers.short) drawSignals(host, st, w);
   if (on.top) drawPhases(host, st, w);
-  const bands = [["dcl", "DCL berikutnya"], ["wcl", "WCL berikutnya"], ["four_year", "4-year low berikutnya"],
+  const bands = [["dcl", "DCL berikutnya"], ["wcl", "WCL berikutnya"], ["dcl60", "DCL 60 hari berikutnya"], ["four_year", "4-year low berikutnya"],
     ["top", "jendela top siklus (3 tahun ± 3 bulan)"]];
   for (const [k, label] of bands) {
     const win = st.windows[k];
@@ -199,7 +218,8 @@ function drawOverlay() {
     if (nearEdge) host.append(el("span", { class: `cycle-edge-tag ${cls}`, text: label + late }));
   }
   const guesses = [["dcl", "DCL", "55–75 hari dari DCL terakhir", 0], ["wcl", "WCL", "28–32 minggu dari WCL terakhir", 1],
-    ["four_year", "4Y", "4 tahun ± 3 bulan dari 4-year low terakhir", 2], ["top", "TOP", "3 tahun ± 3 bulan dari 4-year low terakhir", 2]];
+    ["four_year", "4Y", "4 tahun ± 3 bulan dari 4-year low terakhir", 2], ["top", "TOP", "3 tahun ± 3 bulan dari 4-year low terakhir", 2],
+    ["dcl60", "DCL60", "60 ± 6 hari dari DCL 60 hari terakhir", 3]];
   guesses.forEach(([k, who, rule, n]) => {
     const win = st.windows[k];
     if (!win || !on[k]) return;
@@ -233,6 +253,7 @@ function drawOverlay() {
 
 chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
   scheduleOverlay();
+  if (view.layers.dcl60 && view.s60Text !== undefined && view.s60Text !== s60Labels()) renderMarkers();
   if (r && r.from < 50) loadOlder();
 });
 new ResizeObserver(scheduleOverlay).observe($("chart"));
@@ -267,7 +288,7 @@ function nearestMarker(point) {
     const dx = Math.abs(x - point.x);
     if (dx > HOVER_PX) continue;
     const yLow = series.priceToCoordinate(info.barLow);
-    if (yLow != null && (point.y < yLow - 24 || point.y > yLow + (info.w ? 110 : 70))) continue;
+    if (yLow != null && (point.y < yLow - 24 || point.y > yLow + (info.w ? 110 : 70) + (info.s && info.d ? 50 : 0))) continue;
     if (!best || dx < best.dx) best = { dx, info };
   }
   return best && best.info;
@@ -277,7 +298,13 @@ chart.subscribeCrosshairMove((p) => {
   const info = p && p.point ? nearestMarker(p.point) : null;
   $("chart").style.cursor = info ? "pointer" : "";
   if (!info) { hideTip(); return; }
-  const { d, w } = info;
+  const { d, w, s } = info;
+  const sLines = s ? [
+    s.gap_days != null ? `${s.gap_days} hari dari DCL 60 hari sebelumnya` : "titik awal jadwal",
+    s.mid_ts ? `perkiraan jadwal (mid) ${fmtDate(s.mid_ts)}` : null,
+    s.final ? null : "belum final: masih bisa pindah sampai hari ke-80 selesai",
+  ].filter(Boolean) : [];
+  if (!d) { showTip("DCL 60 hari", fmtDate(s.low_ts), [`Low ${fmtPrice(s.low)}`, ...sLines], p.point.x, p.point.y); return; }
   const lines = [
     `Low ${fmtPrice(d.low)}`,
     d.gap_days != null ? `${d.gap_days} hari dari DCL sebelumnya` : "DCL pertama di data",
@@ -288,6 +315,7 @@ chart.subscribeCrosshairMove((p) => {
   if (w) lines.push(w.gap_weeks != null ? `WCL · ${fmtNum(w.gap_weeks, 1)} minggu dari WCL sebelumnya` : "WCL pertama di data");
   if (w && !w.confirmed) lines.push("WCL masih kandidat");
   if (w && w.failed) lines.push("WCL gagal: close mingguan di bawah low WCL sebelum WCL berikutnya");
+  if (s) lines.push(`DCL 60 hari: ${sLines.join(", ")}`);
   showTip(w ? "DCL + WCL" : "DCL", fmtDate(d.low_ts), lines, p.point.x, p.point.y);
 });
 

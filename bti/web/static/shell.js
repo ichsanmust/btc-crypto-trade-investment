@@ -2,7 +2,7 @@
 // Satu-satunya tempat warna di JS (spec 5.1); nilainya sama dengan token di app.css.
 export const PALETTE = {
   bg: "#000000", surface: "#16181c", line: "#2f3336", text: "#e7e9ea", muted: "#71767b",
-  up: "#00ba7c", down: "#f4212e", accent: "#1d9bf0", manage: "#f59e0b", action: "#a855f7",
+  up: "#00ba7c", down: "#f4212e", accent: "#1d9bf0", manage: "#f59e0b", action: "#a855f7", sched: "#fde047",
   grid: "rgba(231, 233, 234, 0.05)",
   upVol: "rgba(0, 186, 124, 0.35)", downVol: "rgba(244, 33, 46, 0.35)",
 };

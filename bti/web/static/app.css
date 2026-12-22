@@ -16,6 +16,7 @@
   --accent: #1d9bf0;
   --accent-hover: #1a8cd8;
   --manage: #f59e0b;
+  --sched: #fde047;
   --action: #a855f7;
   --down-text: #ff7b82;
   --on-accent: #ffffff;
@@ -1134,6 +1135,10 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.74); }
 .cycle-band.y4 { background: rgba(168, 85, 247, 0.10); border-left: 1px dashed rgba(168, 85, 247, 0.5); }
 .cycle-band.wcl .tag { top: 40px; }
 .cycle-band.y4 .tag { top: 56px; }
+.cycle-band.dcl60 { background: rgba(253, 224, 71, 0.12); border-left: 1px dashed rgba(253, 224, 71, 0.5); }
+.cycle-band.dcl60 .tag { top: 88px; }
+.cycle-edge-tag.dcl60 { top: 104px; border-left: 3px solid var(--sched); }
+.cycle-guess.dcl60 { color: var(--sched); }
 .cycle-edge-tag { position: absolute; right: 6px; font-size: var(--fs-xs); white-space: nowrap; padding: 1px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.6); color: var(--text-soft); }
 .cycle-edge-tag.dcl { top: 24px; border-left: 3px solid var(--accent); }
 .cycle-edge-tag.wcl { top: 44px; border-left: 3px solid var(--manage); }
@@ -1143,6 +1148,7 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.74); }
 .cyc-dot { display: inline-block; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 8px solid var(--accent); }
 .cyc-dot.failed { border-bottom-color: var(--down); }
 .cyc-dot.wcl { border-bottom-color: var(--manage); }
+.cyc-dot.dcl60 { border-bottom-color: var(--sched); }
 .cyc-sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: -1px; }
 .cyc-sw.dcl { background: rgba(29, 155, 240, 0.35); }
 .cyc-sw.wcl { background: rgba(245, 158, 11, 0.35); }

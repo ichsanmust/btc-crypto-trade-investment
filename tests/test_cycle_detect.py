@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from bti.cycle.detect import cycle_state, detect_dcl, detect_wcl
+from bti.cycle.detect import cycle_state, detect_dcl, detect_dcl60, detect_wcl
 from bti.market.types import Candle
 
 D = 86400
@@ -232,3 +232,44 @@ def test_now_phase_unknown_past_four_year_window():
     assert cycle_state(daily, late)["now"]["phase"] is None
     mid = int(datetime(2026, 12, 19, tzinfo=timezone.utc).timestamp())
     assert cycle_state(daily, mid)["now"]["phase"] == "bear"
+
+
+# ---- DCL 60 hari (jadwal): layer info, terpisah dari deteksi DCL ----
+
+def flat(n, dips):
+    """n flat daily candles with low 100, except the given {day: low}."""
+    return [Candle(T0 + i * D, 101, 102, dips.get(i, 100), 101, 1.0) for i in range(n)]
+
+
+def test_dcl60_lowest_low_between_day_40_and_80():
+    # day 49 (39 after the first low) and day 171 (81 after the second) are outside their windows
+    daily = flat(175, {10: 50, 49: 80, 90: 85, 171: 70, 170: 84})
+    got = detect_dcl60(daily)
+    assert [(day(x.low_ts), x.final) for x in got] == [(10, True), (90, True), (170, True)]
+    assert [x.gap_days for x in got] == [None, 80, 80]
+    assert [x.mid_ts and day(x.mid_ts) for x in got] == [None, 70, 150]
+
+
+def test_dcl60_candidate_until_day_80_has_closed():
+    dips = {10: 50, 60: 85, 90: 80}
+    assert [(day(x.low_ts), x.final) for x in detect_dcl60(flat(90, dips))] == [(10, True), (60, False)]
+    # day 90 = day 80 after the first low: its candle is closed, the lower low there wins and is final
+    assert [(day(x.low_ts), x.final) for x in detect_dcl60(flat(91, dips))] == [(10, True), (90, True)]
+
+
+def test_dcl60_final_points_never_move():
+    daily = series(EVEN, TROUGHS)
+    full = [x for x in detect_dcl60(daily) if x.final]
+    for k in range(75, len(daily) + 1):
+        part = [x for x in detect_dcl60(daily[:k]) if x.final]
+        assert part == full[:len(part)]
+
+
+def test_dcl60_state_window_counts_from_last_final():
+    daily = flat(135, {10: 50, 70: 85, 115: 80})   # day 115 is only a candidate
+    st = cycle_state(daily, daily[-1].time + D)
+    assert [(day(x["low_ts"]), x["final"]) for x in st["dcl60"]] == [(10, True), (70, True), (115, False)]
+    w = st["windows"]["dcl60"]
+    assert (day(w["start"]), day(w["end"])) == (124, 136)
+    empty = cycle_state([], T0)
+    assert empty["dcl60"] == [] and empty["windows"]["dcl60"] is None
