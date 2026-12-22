@@ -1,5 +1,6 @@
 // Cycle (spec 2026-12-19-menu-cycle): spot Binance BTCUSDT chart W/D/4H/1H with DCL/WCL markers,
 // 4-year lows, and shaded windows for the next DCL/WCL/4-year low. Info only, not a trading signal.
+import { liveR } from "/static/cycle-math.js";
 import { api, connectWs, el, fmtNum, initShell, PALETTE } from "/static/shell.js";
 
 const C = PALETTE;
@@ -22,7 +23,7 @@ function loadLayers() {
 }
 const view = {
   tf: STEP[localStorage.getItem(TF_KEY)] ? localStorage.getItem(TF_KEY) : "1d",
-  bars: [], live: [], loading: false, exhausted: false, token: 0, st: null, markerInfo: new Map(),
+  bars: [], live: [], price: null, loading: false, exhausted: false, token: 0, st: null, markerInfo: new Map(),
   layers: loadLayers(),
 };
 
@@ -394,8 +395,10 @@ function signalTip(s) {
   const long = s.side === "long";
   const dist = Math.abs(s.entry - s.sl) / s.entry * 100;
   const lines = [`entry ${fmtPrice(s.entry)}`, `stop ${fmtPrice(s.sl)} (${fmtNum(dist, 1)}% dari entry)`];
-  if (s.open) lines.push(`masih berjalan · sekarang ${s.r >= 0 ? "+" : ""}${fmtNum(s.r, 2)}R`);
-  else {
+  if (s.open) {
+    const r = liveR(s, view.price);
+    lines.push(`masih berjalan · ${view.price == null ? "di close harian terakhir" : `sekarang (${fmtPrice(view.price)})`} ${r >= 0 ? "+" : ""}${fmtNum(r, 2)}R`);
+  } else {
     const pct = (s.exit / s.entry - 1) * 100 * (long ? 1 : -1);
     lines.push(`keluar ${fmtDate(s.exit_ts)} (${s.reason}) di ${fmtPrice(s.exit)}`,
       `hasil ${s.r >= 0 ? "+" : ""}${fmtNum(s.r, 2)}R (${pct >= 0 ? "+" : ""}${fmtNum(pct, 1)}%)`);
@@ -580,7 +583,10 @@ async function loadBars() {
     if (!bars.length) $("loader-text").textContent = "Data sedang dimuat dari Binance…";
     else { $("chart-loader").hidden = true; pollLive(); }
   } catch (e) {
-    if (token === view.token) $("loader-text").textContent = `Gagal memuat chart: ${e.message || e}`;
+    if (token !== view.token) return;
+    $("loader-text").textContent = `Gagal memuat chart: ${e.message || e}`;
+    setPrice(null);   // no bars = no polling: do not keep an old price in the R
+    $("live-note").textContent = "";
   }
 }
 
@@ -611,6 +617,7 @@ async function pollLive() {
     const r = await api(`/api/cycle/live?tf=${view.tf}`);
     if (token !== view.token) return;
     if (!r.candles.length) {
+      setPrice(null);
       $("live-note").textContent = r.error ? "live terputus, menampilkan data tersimpan" : "";
       return;
     }
@@ -625,9 +632,13 @@ async function pollLive() {
     view.live = r.candles;
     render({ added: 0 });
     const run = r.candles[r.candles.length - 1];
+    setPrice(run.close);
     $("live-note").textContent = `live · ${fmtPrice(run.close)} · diperbarui tiap 10 detik`;
   } catch {
-    // keep what is shown; the next poll retries
+    // keep the chart; the next poll retries. The R falls back to the last daily close.
+    if (token !== view.token) return;
+    setPrice(null);
+    $("live-note").textContent = "live terputus, menampilkan data tersimpan";
   }
 }
 
@@ -696,6 +707,22 @@ function shortWin(win) {
   return win ? `${fmtDate(win.start, false)} – ${fmtDate(win.end)}` : "—";
 }
 
+function openText(open) {
+  return open.map((s) => {
+    const r = liveR(s, view.price);
+    return `${s.side.toUpperCase()} ${r >= 0 ? "+" : "−"}${fmtNum(Math.abs(r), 2)}R`;
+  }).join(" · ");
+}
+
+// Latest live price (null = none): refresh only the R text, so the calculator inputs keep focus.
+function setPrice(price) {
+  view.price = price;
+  const open = ((view.st && view.st.signals) || []).filter((s) => s.open);
+  const node = $("card").querySelector(".sig-now .cyc-tile-main");
+  if (node && open.length) node.textContent = openText(open);
+  scheduleOverlay();
+}
+
 function renderCard() {
   const st = view.st;
   const card = $("card");
@@ -727,10 +754,12 @@ function renderCard() {
     tile("WCL", lastWcl ? `minggu ke-${n.wcl_week}` : "—",
       lastWcl ? `berikutnya ${shortWin(st.windows.wcl)}${lastWcl.failed ? " · terakhir gagal" : ""}` : "belum ada WCL terkonfirmasi"),
     open.length
-      ? tile("Sinyal", open.map((s) => `${s.side.toUpperCase()} ${s.r >= 0 ? "+" : "−"}${fmtNum(Math.abs(s.r), 2)}R`).join(" · "),
+      ? tile("Sinyal", openText(open),
           [`muncul ${fmtDate(open[0].entry_ts)} · `, open[0].side === "long" ? `keluar ${fmtDate(open[0].dcl_ts + 40 * DAY)} atau stop` : "keluar saat DCL berikutnya atau stop",
             zone ? el("span", { class: "warn", text: " · zona waspada" }) : null], open[0].side === "long" ? "up" : "down")
       : tile("Sinyal", "tidak ada", zone ? el("span", { class: "warn", text: `zona waspada (${zone.kind})` }) : "menunggu DCL terkonfirmasi"));
+
+  if (open.length) tiles.lastElementChild.classList.add("sig-now");
 
   const ss = st.signal_stats;
   const kv = (k, ...v) => [el("dt", { text: k }), el("dd", {}, ...v)];

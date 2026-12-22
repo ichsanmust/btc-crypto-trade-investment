@@ -30,6 +30,9 @@ git log --oneline -- bot/cycle/detect.py
 ### Fitur
 - `6049445` Label LONG/SHORT di chart Cycle diganti bulatan di titik entry seperti di halaman Spot (hijau = untung, merah = rugi, biru = masih berjalan), supaya candle tidak tertutup. Keterangan muncul saat hover dan tetap terbuka saat diklik; tanggal keluar hari ke-40 pindah dari chart ke keterangan itu. Perhitungan sinyal tidak berubah. Deploy: lokal sejak 2026-12-23
 
+### Perbaikan bug
+- `64e9624` Angka R sinyal berjalan di halaman Cycle (keterangan bulatan dan kotak "Sinyal") mengikuti harga live tiap 10 detik; sebelumnya memakai close harian terakhir walau ditulis "sekarang". Sinyal, statistik, dan alert Telegram tidak berubah. Detail: [fixes/2026-12-23-r-harga-live.md](superpowers/fixes/2026-12-23-r-harga-live.md). Deploy: lokal sejak 2026-12-23
+
 ## 2026-12-22
 
 ### Fitur
