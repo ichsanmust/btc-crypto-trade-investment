@@ -1,6 +1,6 @@
 # Spot Bantu Keputusan Implementation Plan
 
-Status: Selesai 2026-12-23 (`6b38011..24d345a`), menunggu persetujuan merge
+Status: Selesai 2026-12-23 (`6b38011..24d345a`), di `main` (merge `c29866b`), aktif di lokal setelah app di-restart; belum di VPS
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 

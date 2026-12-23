@@ -48,7 +48,7 @@ Bug fix:
 
 | Tanggal | Topik | Spec | Plan | Status | Commit |
 |---|---|---|---|---|---|
-| 2026-12-23 | Spot dan Cycle: BUY terbuka + alert target, info siklus, rencana DCA, input 4-year low | [specs/2026-12-23-spot-bantu-keputusan.md](specs/2026-12-23-spot-bantu-keputusan.md) | [plans/2026-12-23-spot-bantu-keputusan.md](plans/2026-12-23-spot-bantu-keputusan.md) | Selesai 2026-12-23, menunggu persetujuan merge | `6b38011..24d345a` |
+| 2026-12-23 | Spot dan Cycle: BUY terbuka + alert target, info siklus, rencana DCA, input 4-year low | [specs/2026-12-23-spot-bantu-keputusan.md](specs/2026-12-23-spot-bantu-keputusan.md) | [plans/2026-12-23-spot-bantu-keputusan.md](plans/2026-12-23-spot-bantu-keputusan.md) | Selesai 2026-12-23, di `main` (merge `c29866b`), aktif di lokal setelah app di-restart; belum di VPS | `6b38011..24d345a` |
 | 2026-12-23 | Spot: pasangan BUY pada SELL dan realized PNL jual beli pendek | [specs/2026-12-23-spot-pasangan-jual.md](specs/2026-12-23-spot-pasangan-jual.md) | [plans/2026-12-23-spot-pasangan-jual.md](plans/2026-12-23-spot-pasangan-jual.md) | Selesai 2026-12-23, aktif di lokal; belum di VPS | `f792e56..b6b166a` (merge `1c0a295`) |
 | 2026-12-19 | Halaman Spot: pelacak BTC spot Indodax (avg buy, tanda beli/jual, PNL) | [specs/2026-12-19-spot-indodax.md](specs/2026-12-19-spot-indodax.md) | [plans/2026-12-19-spot-indodax.md](plans/2026-12-19-spot-indodax.md) | Selesai 2026-12-19, aktif di lokal; belum di VPS | `5636b71..df79d4c` (merge `c7af24a`) |
 
