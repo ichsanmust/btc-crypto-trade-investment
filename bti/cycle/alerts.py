@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from bti.cycle.detect import DCL_MIN_DAYS
+from bti.cycle.fouryear import days_left
 
 WIB = timezone(timedelta(hours=7))
 NOTE = "Info, bukan saran investasi. Bot tidak membuka posisi dari sinyal ini."
@@ -57,7 +58,18 @@ def _zone_text(z: dict) -> str:
                       NOTE])
 
 
-def alert_events(state: dict) -> list[tuple[str, str, int]]:
+REMIND_DAYS = (7, 30)   # before the 4-year window ends
+
+
+def _low_text(state: dict, left: int) -> str:
+    c, end = state.get("four_year_candidate"), state["windows"]["four_year"]["end"]
+    best = f"Low terendah sejak jendela mulai: {_px(c['low'])} ({_d(c['ts'])})" if c else "Belum ada data di jendela ini"
+    return "\n".join([f"Cycle: jendela 4-year low berakhir {_d(end)} ({left} hari lagi)", best,
+                      "Kalau low-nya sudah jelas, masukkan di halaman Setting. Tanpa itu, setelah jendela berakhir fase "
+                      "menjadi belum diketahui dan sinyal short baru berhenti.", NOTE])
+
+
+def alert_events(state: dict, now: int | None = None) -> list[tuple[str, str, int]]:
     """(key, text, when it happened) for every alertable event; the caller keeps the keys already sent."""
     out: list[tuple[str, str, int]] = []
     for s in state.get("signals") or []:
@@ -66,4 +78,9 @@ def alert_events(state: dict) -> list[tuple[str, str, int]]:
             out.append((f"exit:{s['side']}:{s['entry_ts']}", _exit_text(s), s["exit_ts"]))
     for z in state.get("zones") or []:
         out.append((f"zone:{z['kind']}:{z['start']}", _zone_text(z), z["start"]))
+    win = (state.get("windows") or {}).get("four_year")
+    left = days_left(win["end"], now) if win and now is not None else 0
+    due = next((n for n in REMIND_DAYS if 0 < left <= n), None)
+    if due is not None:   # dated now: still sent when the app was off on the exact day
+        out.append((f"four_year:{win['end']}:{due}", _low_text(state, left), now))
     return out

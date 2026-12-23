@@ -35,8 +35,8 @@ class Indodax:
             if self._http is None:
                 await http.aclose()
 
-    async def ticker(self) -> tuple[float | None, float | None]:
-        """(btc_idr, usdt_idr) last prices."""
+    async def ticker(self, max_age: float | None = None) -> tuple[float | None, float | None]:
+        """(btc_idr, usdt_idr) last prices. When Indodax fails: the previous ones, unless older than `max_age` s."""
         now = self._clock()
         if self._ticker and now - self._ticker[0] < TICKER_TTL:
             return self._ticker[1]
@@ -45,7 +45,8 @@ class Indodax:
             vals = (_pos(tk["btc_idr"]["last"]), _pos(tk["usdt_idr"]["last"]))
         except Exception as e:
             log.warning("indodax ticker failed: %s", type(e).__name__)
-            return self._ticker[1] if self._ticker else (None, None)
+            old = self._ticker
+            return old[1] if old and (max_age is None or now - old[0] <= max_age) else (None, None)
         if vals[0] is not None or vals[1] is not None:
             self._ticker = (now, vals)
         return vals

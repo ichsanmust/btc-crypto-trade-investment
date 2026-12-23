@@ -3,7 +3,8 @@ from sqlalchemy import BigInteger, Float, create_engine, inspect
 import bti.models  # noqa: F401
 from bti.db import Base, run_migrations
 
-TABLES = {"settings", "bot_state", "users", "user_sessions", "market_candles", "spot_transactions"}
+TABLES = {"settings", "bot_state", "users", "user_sessions", "market_candles", "spot_transactions",
+          "spot_plan_levels"}
 
 
 def test_migration_matches_models(tmp_path):

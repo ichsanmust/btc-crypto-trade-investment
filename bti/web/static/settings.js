@@ -30,6 +30,7 @@ function renderSettings(s) {
   const chat = el("input", { id: "s-telegram_chat_id", name: "telegram_chat_id", type: "text", inputmode: "text",
     autocomplete: "off", value: s.telegram_chat_id, placeholder: "contoh -1001234567890 atau @nama_channel" });
   const alert = el("input", { id: "s-cycle_alert_telegram", name: "cycle_alert_telegram", type: "checkbox", checked: s.cycle_alert_telegram });
+  const spot = el("input", { id: "s-spot_alert_telegram", name: "spot_alert_telegram", type: "checkbox", checked: s.spot_alert_telegram });
   $("settings-fields").replaceChildren(
     el("div", { class: "field" },
       el("label", { for: token.id, text: "Token bot Telegram" }), token,
@@ -40,8 +41,11 @@ function renderSettings(s) {
       el("label", { for: chat.id, text: "Chat id Telegram" }), chat,
       el("p", { class: "error", "data-error": "telegram_chat_id" })),
     el("label", { class: "check", for: alert.id }, alert,
-      el("span", {}, "Alert Telegram halaman Cycle ", el("span", { class: "muted", text: "· sinyal long/short, keluar posisi, zona waspada (info saja)" }))),
-    el("p", { class: "error", "data-error": "cycle_alert_telegram" }));
+      el("span", {}, "Alert Telegram halaman Cycle ", el("span", { class: "muted", text: "· sinyal long/short, keluar posisi, zona waspada, pengingat 4-year low (info saja)" }))),
+    el("p", { class: "error", "data-error": "cycle_alert_telegram" }),
+    el("label", { class: "check", for: spot.id }, spot,
+      el("span", {}, "Alert Telegram halaman Spot ", el("span", { class: "muted", text: "· target jual BUY dan level rencana DCA tersentuh (info saja, dicek tiap 30 detik selama aplikasi hidup)" }))),
+    el("p", { class: "error", "data-error": "spot_alert_telegram" }));
   $("settings-save").disabled = false;
 }
 
@@ -59,6 +63,8 @@ async function saveSettings(ev) {
   if (chat !== view.saved.telegram_chat_id) changes.telegram_chat_id = chat;
   const alert = form.elements.cycle_alert_telegram.checked;
   if (alert !== view.saved.cycle_alert_telegram) changes.cycle_alert_telegram = alert;
+  const spot = form.elements.spot_alert_telegram.checked;
+  if (spot !== view.saved.spot_alert_telegram) changes.spot_alert_telegram = spot;
   if (!Object.keys(changes).length) {
     msg.textContent = "Tidak ada perubahan.";
     return;
@@ -123,11 +129,52 @@ async function changePassword(ev) {
   });
 }
 
+// ---- 4-year lows ---------------------------------------------------------------------------
+const day = (ts) => new Date(ts * 1000).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const usd = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 0 });
+
+function renderLows(d) {
+  $("low-phase").textContent = d.phase ? `fase ${d.phase}` : "fase belum diketahui";
+  $("low-list").replaceChildren(el("ul", { class: "low-list" }, d.lows.map((x) => el("li", {},
+    el("span", { text: `${day(x.ts)} · ${usd(x.low)}` }),
+    x.custom ? el("button", { type: "button", class: "pill pill-danger", text: "Hapus", "aria-label": `Hapus 4-year low ${day(x.ts)}`,
+      onclick: (ev) => sendLow(ev.currentTarget, "Menghapus…", `/${x.date}`, { method: "DELETE" }, "Dihapus.") })
+      : el("span", { class: "muted", text: "bawaan" })))));
+  const c = d.candidate;
+  $("low-hint").textContent = `Jendela berikutnya ${day(d.window.start)} sampai ${day(d.window.end)}.`
+    + (c ? ` Low terendah sejauh ini: ${day(c.ts)} · ${usd(c.low)}, masih bisa berubah.` : "");
+}
+
+async function sendLow(btn, label, path, opts, done) {
+  $("low-error").textContent = "";
+  $("low-msg").textContent = "";
+  await busy(btn, label, async () => {
+    try {
+      renderLows(await api(`/api/cycle/four-year${path}`, opts));
+      $("low-date").value = "";
+      $("low-msg").textContent = done;
+    } catch (e) { $("low-error").textContent = e.message; }
+  });
+}
+
+function saveLow(ev) {
+  ev.preventDefault();
+  const date = $("low-date").value;
+  if (!date) { $("low-error").textContent = "Isi tanggalnya."; return; }
+  sendLow($("low-save"), "Menyimpan…", "", { body: { date } }, "Tersimpan.");
+}
+
+async function loadLows() {
+  try { renderLows(await api("/api/cycle/four-year")); } catch (e) { $("low-list").replaceChildren(el("div", { class: "error", text: e.message })); }
+}
+
 // ---- wiring ----------------------------------------------------------------------------------
 $("settings-form").addEventListener("submit", saveSettings);
 $("password-form").addEventListener("submit", changePassword);
 $("test-telegram").addEventListener("click", testTelegram);
+$("low-form").addEventListener("submit", saveLow);
 
 initShell();
 connectWs(() => {});  // topbar price and feed status only
 loadSettings();
+loadLows();

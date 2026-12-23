@@ -17,14 +17,15 @@ class Notifier:
         self._creds = creds
         self._http = http
 
-    async def send(self, text: str) -> None:
+    async def send(self, text: str) -> bool:
+        """True only when Telegram accepted the message."""
         try:
             token, chat_id = self._creds()
         except Exception:
             log.warning("telegram send skipped: settings unreadable")
-            return
+            return False
         if not token or not chat_id:
-            return
+            return False
         url = f"{API}/bot{token}/sendMessage"
         data = {"chat_id": chat_id, "text": text}
         try:
@@ -35,8 +36,11 @@ class Notifier:
                     resp = await http.post(url, data=data)
             if resp.status_code >= 300:
                 log.warning("telegram send failed: HTTP %s", resp.status_code)
+                return False
+            return True
         except Exception as e:  # never raise into the Cycle loop
             log.warning("telegram send failed: %s: %s", type(e).__name__, str(e).replace(token, "***"))
+            return False
 
 
 def settings_creds(sf) -> Callable[[], tuple[str, str]]:

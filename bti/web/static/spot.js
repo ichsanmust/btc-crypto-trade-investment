@@ -241,6 +241,7 @@ function positionRings() {
   host.style.right = `${chart.priceScale("right").width()}px`;
   host.style.bottom = `${chart.timeScale().height()}px`;
   const w = host.clientWidth, h = host.clientHeight;
+  drawZones(w);
   for (const g of st.groups) {
     const x = chart.timeScale().timeToCoordinate(g.time + WIB);
     const y = st.series.priceToCoordinate(g.price);
@@ -345,19 +346,241 @@ async function loadSummary() {
 
 async function loadTxs(showLoading) {
   if (showLoading || !st.txs.length) {
+    st.txsOk = false;
     $("table").replaceChildren(el("div", { class: "table-loading", role: "status" },
       el("span", { class: "spinner", "aria-hidden": "true" }), "Memuat riwayat…"));
     $("pager").replaceChildren();
   }
   try {
     st.txs = await api(`/api/spot/transactions${st.side ? `?side=${st.side}` : ""}`);
+    st.txsOk = true;
     renderTable();
   } catch (e) {
+    st.txsOk = false;
     $("table").replaceChildren(el("div", { class: "empty down", text: `Gagal memuat riwayat: ${e.message || e}` }));
   }
 }
 
+// ---- position in the daily cycle (from the Cycle page data) ------------------------------------
+const cycleText = (c) => [
+  c.day == null ? "DCL belum terkonfirmasi" : `hari ke-${c.day} sejak DCL ${fmtDT(c.dcl_ts).slice(0, -6)}`,
+  c.zone.length ? `zona waspada (${c.zone.map((k) => (k === "hari ke-40" ? "lewat hari ke-40" : k)).join(", ")})` : "bukan zona waspada",
+  c.phase ? `fase ${c.phase}` : "fase belum diketahui"];
+
+async function loadCycle() {
+  try { st.cycle = await api("/api/spot/cycle"); } catch { return; }   // extra info: keep the page as it is
+  const c = st.cycle;
+  $("leg-zone").hidden = !c.ready;
+  if (!c.ready) { $("cycle-info").replaceChildren(); return; }
+  const [day, zone, phase] = cycleText(c);
+  $("cycle-info").replaceChildren(el("span", { class: "k", text: "Siklus BTC" }), el("span", { text: day }),
+    el("span", { class: c.zone.length ? "spot-warn" : "", text: zone }), el("span", { text: phase }));
+  if (st.txsOk) renderTable();   // keep the spinner or the error of the history
+  schedule();
+}
+
+function dayCell(tx) {
+  const d = st.cycle && st.cycle.ready && tx.side === "BUY" ? st.cycle.tx[tx.id] : null;
+  return d ? el("span", { class: `spot-pair-sub ${d.zone ? "spot-warn" : ""}`, title: d.zone ? "Saat itu zona waspada: sudah lewat hari ke-40 tanpa DCL baru" : "Hari sejak DCL yang berlaku saat itu",
+    text: `siklus hari ke-${d.day}` }) : null;
+}
+
+function drawZones(w) {
+  const host = $("zones"), cs = st.chart ? st.chart.candles : [];
+  host.style.right = $("rings").style.right;
+  host.style.bottom = $("rings").style.bottom;
+  host.replaceChildren();
+  if (!st.cycle || !st.cycle.ready || !cs.length) return;
+  const at = (ts) => {   // x of the candle holding ts, clamped to the loaded data
+    let lo = 0, hi = cs.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (cs[mid].time <= ts) lo = mid; else hi = mid - 1; }
+    return chart.timeScale().logicalToCoordinate(lo);
+  };
+  for (const z of st.cycle.zones) {
+    const end = z.end ?? Infinity;
+    if (end < cs[0].time || z.start > cs[cs.length - 1].time + (STEP[st.tf] || 86400)) continue;
+    const a = at(z.start), b = at(end);
+    if (a == null || b == null || b < 0 || a > w) continue;
+    const left = Math.max(0, a), right = Math.min(w, b);
+    if (right - left < 1) continue;
+    host.append(el("div", { class: `cycle-zone${z.kind === "jendela WCL" ? " wcl" : ""}${right - left < 8 ? " thin" : ""}`, style: `left:${left}px;width:${right - left}px` }));
+  }
+}
+
+// ---- open BUYs and sell targets -----------------------------------------------------------------
+async function loadLots() {
+  try {
+    st.lots = await api("/api/spot/lots");
+    renderLots();
+  } catch (e) {
+    if (!st.lots) $("lots").replaceChildren(el("div", { class: "empty down", text: `Gagal memuat BUY terbuka: ${e.message || e}` }));
+  }
+}
+
+function targetCell(x) {
+  if (x.target_idr == null) return [el("span", { class: "spot-pair-sub", text: "belum diisi" })];
+  const state = x.target_reached ? "tersentuh sekarang" : x.target_hit_ts ? `alert terkirim ${fmtDT(x.target_hit_ts)}`
+    : st.lots.live_idr ? `${pct((x.target_idr / st.lots.live_idr - 1) * 100)} dari harga live` : "";
+  return [el("span", { class: "num", text: rp(x.target_idr) }),
+    el("span", { class: `spot-pair-sub ${x.target_reached ? "spot-hit" : ""}`, text: `hasil ${rpSigned(x.target_pnl_idr)} (${pct(x.target_pnl_pct)})` }),
+    el("span", { class: `spot-pair-sub ${x.target_reached ? "spot-hit" : ""}`, text: state })];
+}
+
+function renderLots() {
+  const d = st.lots, th = (t, r) => el("th", { class: r ? "r" : "", text: t });
+  $("lots-note").textContent = d.lots.length ? `${d.lots.length} BUY masih memegang BTC` : "";
+  $("lots-foot").textContent = d.lots.length
+    ? `Impas dan hasil sudah dikurangi fee beli dan fee jual ${fmtNum(d.sell_fee_pct, 2)}%. Alert target dinyalakan di Setting.`
+      + (d.unpaired_sells ? ` ${d.unpaired_sells} SELL belum dipasangkan penuh, jadi sisa BTC di sini lebih besar dari yang sebenarnya.` : "")
+    : "";
+  if (!d.lots.length) { $("lots").replaceChildren(el("div", { class: "empty", text: "Tidak ada BUY yang masih memegang BTC." })); return; }
+  // keep keyboard focus on the same button across the 10 s refresh
+  const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.lot : null;
+  $("lots").replaceChildren(el("table", { class: "table-blocks spot-table" },
+    el("thead", {}, el("tr", {}, th("BUY"), th("Harga beli", 1), th("Sisa BTC", 1), th("Impas jual", 1), th("Hasil kalau dijual", 1), th("Target", 1), th("Aksi", 1))),
+    el("tbody", {}, d.lots.map((x) => el("tr", {},
+      el("td", { "data-label": "BUY" }, el("span", { class: "num", text: `#${x.id}` }), el("span", { class: "spot-pair-sub", text: fmtDT(x.executed_ts) })),
+      el("td", { class: "r num", "data-label": "Harga beli", text: rp(x.price_idr) }),
+      el("td", { class: "r num", "data-label": "Sisa BTC", text: btc(x.left) }),
+      el("td", { class: "r num", "data-label": "Impas jual", text: rp(x.breakeven_idr) }),
+      el("td", { class: "r", "data-label": "Hasil kalau dijual" }, el("span", { class: `num spot-pnl ${sign(x.pnl_idr)}`, text: rpSigned(x.pnl_idr) }),
+        el("span", { class: "spot-pair-sub", text: pct(x.pnl_pct) })),
+      el("td", { class: "r", "data-label": "Target" }, ...targetCell(x)),
+      el("td", { class: "r spot-act" }, el("button", { type: "button", class: "pill", "data-lot": x.id, text: x.target_idr == null ? "Isi target" : "Ubah target",
+        "aria-label": `Target BUY ${x.id}`, onclick: (e) => openTarget(x, e.currentTarget) })))))));
+  if (focus) { const b = $("lots").querySelector(`[data-lot="${focus}"]`); if (b) b.focus(); }
+}
+
+function openTarget(x, opener) {
+  const price = el("input", { id: "g-price", type: "text", inputmode: "decimal", autocomplete: "off", value: x.target_idr == null ? "" : toField(x.target_idr, 4), placeholder: "Rp per 1 BTC" });
+  const pc = el("input", { id: "g-pct", type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "mis. 5" });
+  const hint = el("p", { class: "hint spot-hint", "aria-live": "polite" });
+  const err = el("p", { class: "error", role: "alert" });
+  let last = null;
+  const show = () => {
+    const p = last === "pct" ? x.breakeven_idr * (1 + num(pc.value) / 100) : num(price.value);
+    hint.textContent = p > 0 ? `Jual di ${rp(p)}: hasil bersih sekitar ${rpSigned((p / x.breakeven_idr - 1) * x.cost_idr)} (${pct((p / x.breakeven_idr - 1) * 100)}).`
+      : `Harga impas BUY ini ${rp(x.breakeven_idr)}.`;
+  };
+  bindMoney(price, 4, () => { last = "price"; pc.value = ""; show(); });
+  bindMoney(pc, 2, () => { last = "pct"; price.value = num(pc.value) > 0 ? toField(x.breakeven_idr * (1 + num(pc.value) / 100), 0) : ""; show(); });
+  const save = el("button", { type: "submit", class: "btn primary", text: "Simpan target" });
+  const send = (btn, label, body) => busy(btn, label, async () => {
+    try {
+      await api(`/api/spot/transactions/${x.id}/target`, { method: "PUT", body });
+      closeModal();
+      loadLots();
+    } catch (e) { err.textContent = e.message || String(e); }
+  });
+  const clear = x.target_idr == null ? null : el("button", { type: "button", class: "btn", text: "Hapus target", onclick: (ev) => send(ev.currentTarget, "Menghapus…", {}) });
+  const form = el("form", { class: "sec-body spot-form", novalidate: true },
+    el("div", { class: "form-grid" },
+      el("div", { class: "field" }, el("label", { for: "g-price", text: "Harga target (Rp)" }), price),
+      el("div", { class: "field" }, el("label", { for: "g-pct", text: "atau untung bersih (%)" }), pc)),
+    hint, err, el("div", { class: "actions" }, save, clear, el("button", { type: "button", class: "btn", text: "Batal", onclick: closeModal })));
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    err.textContent = "";
+    const v = last === "pct" ? num(pc.value) : num(price.value);
+    if (!(v > 0)) { err.textContent = "Isi harga target atau persen untung, lebih dari 0."; return; }
+    send(save, "Menyimpan…", last === "pct" ? { target_pct: v } : { target_idr: v });
+  });
+  show();
+  openModal(`Target jual BUY #${x.id}`, form, opener, { cls: "spot-modal-sm" });
+}
+
+// ---- DCA plan: funds and price levels -----------------------------------------------------------
+async function loadPlan() {
+  try {
+    st.plan = await api("/api/spot/plan");
+    renderPlan();
+  } catch (e) {
+    if (!st.plan) $("plan").replaceChildren(el("div", { class: "empty down", text: `Gagal memuat rencana: ${e.message || e}` }));
+  }
+}
+
+const wibDay = (ts) => fmtDT(ts).slice(0, -6);
+
+function renderPlan() {
+  const d = st.plan, p = d.plan, th = (t, r) => el("th", { class: r ? "r" : "", text: t });
+  $("plan-tiles").replaceChildren(
+    tile("Total dana", p ? rp(p.total_idr) : "—", p ? `mulai ${wibDay(p.start_ts)}` : "klik Atur dana untuk mengisi"),
+    tile("Sisa dana", rp(d.left_idr), p ? `terpakai ${rp(d.spent_idr)} · masuk dari jual ${rp(d.received_idr)}` : "dihitung setelah dana diisi", d.left_idr < 0 ? "down" : ""),
+    tile("Level belum terisi", rp(d.open_need_idr), d.short_idr > 0 ? `kurang ${rp(d.short_idr)} dari sisa dana` : p ? "cukup dari sisa dana" : "", d.short_idr > 0 ? "warn" : ""));
+  $("plan-foot").textContent = d.levels.length ? "Level terisi kalau dipilih di form BUY. Alert level dinyalakan di Setting. Info saja, bukan saran beli." : "";
+  if (!d.levels.length) { $("plan").replaceChildren(el("div", { class: "empty", text: "Belum ada level. Tambahkan harga dan nominal yang direncanakan." })); return; }
+  const status = (x) => x.buys.length ? [el("span", { class: "spot-hit", text: "terisi" }), el("span", { class: "spot-pair-sub", text: `${x.buys.map((i) => `#${i}`).join(", ")} · ${rp(x.filled_idr)}` })]
+    : [el("span", { class: x.reached ? "spot-warn" : "", text: x.reached ? "tersentuh, belum terisi" : "menunggu" }),
+      x.hit_ts ? el("span", { class: "spot-pair-sub", text: `alert terkirim ${fmtDT(x.hit_ts)}` }) : null];
+  $("plan").replaceChildren(el("table", { class: "table-blocks spot-table" },
+    el("thead", {}, el("tr", {}, th("Harga level"), th("Nominal", 1), th("Dari harga live", 1), th("Status", 1), th("Aksi", 1))),
+    el("tbody", {}, d.levels.map((x) => el("tr", {},
+      el("td", { class: "num", "data-label": "Harga level", text: rp(x.price_idr) }),
+      el("td", { class: "r num", "data-label": "Nominal", text: rp(x.amount_idr) }),
+      el("td", { class: "r num", "data-label": "Dari harga live", text: d.live_idr ? pct((x.price_idr / d.live_idr - 1) * 100) : "—" }),
+      el("td", { class: "r", "data-label": "Status" }, ...status(x)),
+      el("td", { class: "r spot-act" },
+        el("button", { type: "button", class: "pill", text: "Edit", "aria-label": `Edit level ${rp(x.price_idr)}`, onclick: (e) => openLevel(x, e.currentTarget) }),
+        el("button", { type: "button", class: "pill pill-danger", text: "Hapus", "aria-label": `Hapus level ${rp(x.price_idr)}`, onclick: (e) => openLevelDelete(x, e.currentTarget) })))))));
+}
+
+// One modal for the plan's small forms: `read` returns the request body, or a text to show as the error.
+function planForm(title, opener, fields, label, read, method, path) {
+  const err = el("p", { class: "error", role: "alert" });
+  const save = el("button", { type: "submit", class: label === "Ya, hapus" ? "btn danger" : "btn primary", text: label });
+  const form = el("form", { class: "sec-body spot-form", novalidate: true }, ...fields, err,
+    el("div", { class: "actions" }, save, el("button", { type: "button", class: "btn", text: "Batal", onclick: closeModal })));
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const body = read();
+    err.textContent = typeof body === "string" ? body : "";
+    if (err.textContent) return;
+    await busy(save, "Menyimpan…", async () => {
+      try {
+        st.plan = await api(`/api/spot/plan${path}`, { method, body });
+        closeModal();
+        renderPlan();
+      } catch (e) { err.textContent = e.message || String(e); }
+    });
+  });
+  openModal(title, form, opener, { cls: "spot-modal-sm" });
+}
+
+const moneyField = (id, label, v, dec, ph) => {
+  const input = el("input", { id, type: "text", inputmode: "decimal", autocomplete: "off", value: v == null ? "" : toField(v, dec), placeholder: ph });
+  bindMoney(input, dec);
+  return [input, el("div", { class: "field" }, el("label", { for: id, text: label }), input)];
+};
+
+function openFunds(opener) {
+  const p = st.plan && st.plan.plan;
+  const [total, tf] = moneyField("p-total", "Total dana (Rp)", p && p.total_idr, 2, "mis. 50,000,000");
+  const day = el("input", { id: "p-start", type: "date", value: wibInput(p ? p.start_ts : Math.floor(Date.now() / 1000)).slice(0, 10) });
+  planForm("Dana rencana DCA", opener, [tf, el("div", { class: "field" }, el("label", { for: "p-start", text: "Dihitung mulai (WIB)" }), day),
+    el("p", { class: "hint spot-hint", text: "Sisa dana = total dana, dikurangi BUY, ditambah hasil SELL sejak tanggal ini." })],
+  "Simpan", () => (!(num(total.value) > 0) ? "Isi total dana." : !day.value ? "Isi tanggal mulai." : { total_idr: num(total.value), start_date: day.value }), "PUT", "");
+}
+
+function openLevel(x, opener) {
+  const [price, pf] = moneyField("p-price", "Harga level (Rp per BTC)", x && x.price_idr, 4, "mis. 800,000,000");
+  const [amount, af] = moneyField("p-amount", "Nominal beli (Rp)", x && x.amount_idr, 2, "mis. 5,000,000");
+  planForm(x ? "Edit level" : "Tambah level", opener, [pf, af], "Simpan",
+    () => (num(price.value) > 0 && num(amount.value) > 0 ? { price_idr: num(price.value), amount_idr: num(amount.value) } : "Isi harga level dan nominal."),
+    x ? "PUT" : "POST", x ? `/levels/${x.id}` : "/levels");
+}
+
+function openLevelDelete(x, opener) {
+  planForm("Hapus level ini?", opener, [el("p", { text: `Level ${rp(x.price_idr)} dengan nominal ${rp(x.amount_idr)}. Transaksi BUY yang memilihnya tetap ada, tanpa level.` })],
+    "Ya, hapus", () => ({}), "DELETE", `/levels/${x.id}`);
+}
+
+$("plan-funds").addEventListener("click", (ev) => openFunds(ev.currentTarget));
+$("plan-add").addEventListener("click", (ev) => openLevel(null, ev.currentTarget));
+
 function reloadAll() {
+  loadPlan();
+  loadLots();
+  loadCycle();
   loadSummary();
   loadChart(true);
   loadTxs();
@@ -447,7 +670,7 @@ function renderTable() {
   const slice = rows.slice((st.page - 1) * st.per, st.page * st.per);
   const th = (t, r) => el("th", { class: r ? "r" : "", text: t });
   const body = slice.map((tx) => el("tr", {},
-    el("td", { class: "spot-when", "data-label": "Waktu" }, ...whenCell(tx.executed_ts)),
+    el("td", { class: "spot-when", "data-label": "Waktu" }, ...whenCell(tx.executed_ts), dayCell(tx)),
     el("td", { "data-label": "Jenis" }, sideBadge(tx.side), el("span", { class: "num spot-id", text: `#${tx.id}` })),
     el("td", { class: "r num", "data-label": "Harga", text: rp(tx.price_idr) }),
     el("td", { class: "r num", "data-label": "BTC", text: btc(tx.quantity) }),
@@ -591,6 +814,31 @@ function openForm(tx, opener) {
       pairList.replaceChildren(el("span", { class: "spot-pair-sub", text: `Gagal memuat daftar BUY: ${e.message || e}` }));
     }
   };
+  // BUY only: the plan level it fills. Optional, nothing is picked for the user.
+  const levels = (st.plan && st.plan.levels) || [];
+  f.level = el("select", { id: "f-level" }, el("option", { value: "0", text: "Tidak memakai level" }),
+    ...levels.map((x) => el("option", { value: x.id, text: `${rp(x.price_idr)} · ${rp(x.amount_idr)}${x.buys.length ? " · terisi" : ""}` })));
+  f.level.value = String((tx && tx.plan_level_id) || 0);
+  const levelBox = field("f-level", "Untuk level rencana mana? (opsional)", f.level);
+  const syncLevel = () => { levelBox.hidden = f.side.value !== "BUY" || !levels.length; };
+  f.side.addEventListener("change", syncLevel);
+  syncLevel();
+  const cycleLine = el("p", { class: "hint spot-hint spot-cycle-line", "aria-live": "polite" });
+  let cycleReq = 0;
+  const syncCycle = async () => {
+    const id = ++cycleReq;
+    cycleLine.hidden = f.side.value !== "BUY";
+    const at = Date.parse(`${f.time.value}:00+07:00`) / 1000;
+    if (cycleLine.hidden || !(at > 0)) { cycleLine.textContent = ""; return; }
+    try {
+      const c = await api(`/api/spot/cycle?at=${at}`);
+      if (id !== cycleReq) return;   // a newer time was picked meanwhile
+      cycleLine.textContent = c.ready ? `Siklus saat itu: ${cycleText(c).join(" · ")}. Info saja.` : "";
+      cycleLine.classList.toggle("spot-warn", !!(c.ready && c.zone.length));
+    } catch { if (id === cycleReq) cycleLine.textContent = ""; }
+  };
+  f.side.addEventListener("change", syncCycle);
+  f.time.addEventListener("change", syncCycle);
   f.side.addEventListener("change", syncPairs);
   f.time.addEventListener("change", () => { if (buys) renderPairs(); });
   for (const i of [f.price, f.total, f.qty, f.fee]) i.addEventListener("input", pairNote);
@@ -609,6 +857,8 @@ function openForm(tx, opener) {
       field("f-total", "Nominal (Rp)", f.total),
       field("f-qty", "Jumlah BTC", f.qty)),
     hint,
+    cycleLine,
+    levelBox,
     pairBox,
     el("div", { class: "form-grid" },
       field("f-exchange", "Exchange", f.exchange),
@@ -632,6 +882,7 @@ function openForm(tx, opener) {
       if (f.price.value === was.price) delete body.price_idr;
       if (f.fee.value === was.fee) delete body.fee_idr;
     }
+    if (f.side.value === "BUY" && levels.length && f.level.value) body.plan_level_id = Number(f.level.value);
     if (f.side.value === "SELL" && buys) body.pair_buy_ids = [...picked];
     if (last === "total") body.total_idr = num(f.total.value);
     if (last === "qty") body.quantity = num(f.qty.value);
@@ -648,6 +899,7 @@ function openForm(tx, opener) {
   });
   openModal(edit ? `Edit transaksi #${tx.id}` : "Catat transaksi", form, opener);
   syncPairs();
+  syncCycle();
 }
 
 function openDelete(tx, opener) {
@@ -756,8 +1008,14 @@ connectWs(() => {});  // nav price and status only
 loadSummary();
 loadChart(false);
 loadTxs();
+loadLots();
+loadPlan();
+loadCycle();
+setInterval(() => { if (!document.hidden && !modal) loadCycle(); }, 300000);   // changes once a day
 setInterval(() => {
   if (document.hidden || modal) return;
   loadSummary();
   loadChart(true);
+  loadLots();
+  loadPlan();
 }, LIVE_MS);

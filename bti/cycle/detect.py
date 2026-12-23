@@ -5,6 +5,7 @@ confirmed DCL never moves when more data arrives: detect_dcl(daily[:k]) is a pre
 """
 from __future__ import annotations
 
+from calendar import monthrange
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 
@@ -231,7 +232,7 @@ def _utc(date: str) -> int:
 def _add_months(ts: int, months: int) -> int:
     d = datetime.fromtimestamp(ts, timezone.utc)
     y, m = divmod(d.month - 1 + months, 12)
-    return int(d.replace(year=d.year + y, month=m + 1).timestamp())  # cycle-low days are <= 28
+    return int(d.replace(year=d.year + y, month=m + 1, day=min(d.day, monthrange(d.year + y, m + 1)[1])).timestamp())
 
 
 def _months_between(a: int, b: int) -> int:
@@ -243,11 +244,11 @@ def _window(start: int, end: int, now: int) -> dict:
     return {"start": start, "end": end, "late_days": max(0, (now - end) // DAY)}
 
 
-def phase_at(ts: int) -> str | None:
+def phase_at(ts: int, known: list[tuple[str, float]] | None = None) -> str | None:
     """4-year phase on a date by theory: bull until month 36 after the last 4-year low, bear until the
     end of the next 4-year window (month 51). After that the next low is due but not entered in
-    FOUR_YEAR_LOWS yet, so the phase is unknown (None)."""
-    lows = [_utc(day) for day, _ in FOUR_YEAR_LOWS if _utc(day) <= ts]
+    yet, so the phase is unknown (None). `known`: the lows in use (default: the ones in the code)."""
+    lows = [_utc(day) for day, _ in known or FOUR_YEAR_LOWS if _utc(day) <= ts]
     if not lows:
         return None
     month = _months_between(lows[-1], ts)
@@ -270,9 +271,11 @@ def four_year_cycles(daily: list[Candle], lows: list[tuple[int, float]], now: in
     return out
 
 
-def cycle_state(daily: list[Candle], now: int) -> dict:
+def cycle_state(daily: list[Candle], now: int, known: list[tuple[str, float]] | None = None) -> dict:
+    """`known`: the 4-year lows in use, with the ones entered on the Setting page (cycle/fouryear.py)."""
+    known = known or FOUR_YEAR_LOWS
     four = [{"date": d, "ts": _utc(d), "low": low,
-             "in_data": bool(daily) and _utc(d) >= daily[0].time} for d, low in FOUR_YEAR_LOWS]
+             "custom": (d, low) not in FOUR_YEAR_LOWS, "in_data": bool(daily) and _utc(d) >= daily[0].time} for d, low in known]
     f_ts = four[-1]["ts"]
     f_win = _window(_add_months(f_ts, FOUR_YEAR_MONTHS - FOUR_YEAR_SPREAD),
                     _add_months(f_ts, FOUR_YEAR_MONTHS + FOUR_YEAR_SPREAD), now)
@@ -284,7 +287,7 @@ def cycle_state(daily: list[Candle], now: int) -> dict:
              "cycles": four_year_cycles(daily, [(f["ts"], f["low"]) for f in four], now),
              "windows": {"dcl": None, "wcl": None, "dcl60": None, "four_year": f_win, "top": t_win},
              "now": {"dcl_day": None, "wcl_week": None, "four_year_month": month,
-                     "phase": phase_at(now),   # None past the 4-year window: new low not entered
+                     "phase": phase_at(now, known),   # None past the 4-year window: new low not entered
                      "failed": None, "translation_so_far": None}}
     if not state["ready"]:
         return state
@@ -298,7 +301,7 @@ def cycle_state(daily: list[Candle], now: int) -> dict:
     state["windows"]["dcl60"] = _window(mid - DCL60_BOX * DAY, mid + DCL60_BOX * DAY, now)
     from bti.cycle.signals import replay_dcl, signal_stats, swing_signals, warning_zones
     rep = replay_dcl(daily)
-    state["signals"] = swing_signals(daily, rep, phase_at)
+    state["signals"] = swing_signals(daily, rep, lambda ts: phase_at(ts, known))
     state["signal_stats"] = signal_stats(state["signals"])
     if dcls:
         last = dcls[-1]

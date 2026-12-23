@@ -4,14 +4,12 @@ Daftar ide yang belum dikerjakan, urut dari yang paling berguna. Saat mulai dike
 
 Dicatat 2026-12-23:
 
-1. **Daftar BUY terbuka dan alert target (Spot).** Tiap BUY menampilkan sisa BTC, untung/rugi, harga impas setelah fee, dan target jual; Telegram memberi tahu saat target tersentuh.
-2. **Info siklus di Spot.** Form BUY dan chart Spot menampilkan hari siklus DCL, zona waspada, dan fase 4 tahunan.
-3. **Rencana DCA dan sisa dana.** Isi total dana dan level beli; app menampilkan yang sudah terpakai dan yang tersisa. App belum mencatat kas.
 4. **Pisahkan investasi dan swing.** Tiap BUY diberi label, hasilnya dihitung terpisah.
 5. **Swing dibanding hold.** Apakah jual lalu beli lagi menambah jumlah BTC dibanding ditahan.
-6. **Input 4-year low lewat Setting**, dengan pengingat. Batas waktu: sebelum 2027-02-21 (akhir jendela, bulan ke-51). Setelah itu fase menjadi "belum diketahui" dan sinyal short baru berhenti sampai low baru dimasukkan ke `FOUR_YEAR_LOWS`.
 
-Tanpa fitur baru: pasang app di VPS supaya alert Telegram jalan 24 jam (nomor 1 juga bergantung pada ini).
+Nomor 1, 2, 3, dan 6 sudah dikerjakan 2026-12-23: [spec](superpowers/specs/2026-12-23-spot-bantu-keputusan.md). Nomor lama dipertahankan.
+
+Tanpa fitur baru: pasang app di VPS supaya alert Telegram (Cycle, target jual, dan level DCA) jalan 24 jam.
 
 ## Ide yang sudah diuji
 

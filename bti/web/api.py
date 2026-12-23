@@ -7,6 +7,7 @@ import ipaddress
 import logging
 import time
 from dataclasses import asdict
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -194,6 +195,33 @@ async def get_cycle_candles(request: Request, tf: Literal["1w", "1d", "4h", "1h"
 async def get_cycle_state(request: Request):
     svc = _cycle(request)
     return await asyncio.to_thread(svc.state, _now())
+
+
+class LowBody(BaseModel):
+    date: date
+
+
+@router.get("/cycle/four-year", dependencies=authed)
+async def get_four_year(request: Request):
+    return await asyncio.to_thread(_cycle(request).four_year, _now())
+
+
+@router.post("/cycle/four-year", status_code=201, dependencies=mutating)
+async def add_four_year(request: Request, body: LowBody):
+    svc = _cycle(request)
+    try:
+        await asyncio.to_thread(svc.add_low, body.date.isoformat())
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    return await asyncio.to_thread(svc.four_year, _now())
+
+
+@router.delete("/cycle/four-year/{day}", dependencies=mutating)
+async def remove_four_year(request: Request, day: date):
+    svc = _cycle(request)
+    if not await asyncio.to_thread(svc.remove_low, day.isoformat()):
+        raise HTTPException(404, "4-year low itu tidak ada atau bawaan aplikasi.")
+    return await asyncio.to_thread(svc.four_year, _now())
 
 
 @router.get("/cycle/live", dependencies=authed)

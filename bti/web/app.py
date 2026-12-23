@@ -73,16 +73,16 @@ async def _home():
     return RedirectResponse("/cycle", status_code=302)
 
 
-def create_app(session_factory, hub, env, price=None, cycle=None, spot_market=None) -> FastAPI:
+def create_app(session_factory, hub, env, price=None, cycle=None, spot_market=None, spot_alerts=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        for svc in (price, cycle):
+        for svc in (price, cycle, spot_alerts):
             if svc is not None:
                 await svc.start()
         try:
             yield
         finally:
-            for svc in (cycle, price):
+            for svc in (spot_alerts, cycle, price):
                 if svc is not None:
                     await svc.stop()
 

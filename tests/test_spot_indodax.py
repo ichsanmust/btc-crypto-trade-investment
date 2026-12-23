@@ -60,6 +60,8 @@ async def test_ticker_failure_returns_cached_or_none():
     state["ok"] = False
     clock.t += 100
     assert await ix.ticker() == (1500000000.0, 16000.0)
+    assert await ix.ticker(max_age=100) == (1500000000.0, 16000.0)
+    assert await ix.ticker(max_age=99) == (None, None)      # too old for an alert
 
 
 async def test_candles_parse_sort_dedupe_drop_bad():

@@ -10,10 +10,10 @@ Turunan dari btc-ai-bot (paper trading), dengan bagian AI, trading engine, dan p
 
 - Login (username dan password, cookie `btcti_session`).
 - Halaman **Cycle** (`/cycle`, juga dibuka dari `/`): chart, kartu fase, DCL, WCL, sinyal, dan kalkulator.
-- Halaman **Spot** (`/spot`): pelacak BTC spot Indodax yang dicatat manual: harga rata-rata beli (avg buy), modal, floating dan realized PNL, chart BTCIDR dari Indodax dengan garis avg buy dan tanda beli/jual, simulasi DCA, riwayat transaksi, dan export CSV. Tidak memasang order dan tidak memakai API key Indodax.
-- Halaman **Setting** (`/settings`): ganti password, token dan chat id Telegram, saklar alert Cycle ke Telegram.
+- Halaman **Spot** (`/spot`): pelacak BTC spot Indodax yang dicatat manual: harga rata-rata beli (avg buy), modal, floating dan realized PNL, chart BTCIDR dari Indodax dengan garis avg buy dan tanda beli/jual, BUY yang masih terbuka dengan target jual, posisi siklus BTC, rencana DCA dengan sisa dana, simulasi DCA, riwayat transaksi, dan export CSV. Tidak memasang order dan tidak memakai API key Indodax.
+- Halaman **Setting** (`/settings`): ganti password, token dan chat id Telegram, saklar alert Cycle dan alert Spot ke Telegram, dan input 4-year low.
 - Harga BTC di topbar dari Binance (`data-api.binance.vision`, data publik).
-- Database sendiri: tabel `settings`, `bot_state`, `users`, `user_sessions`, `market_candles`, `spot_transactions`.
+- Database sendiri: tabel `settings`, `bot_state`, `users`, `user_sessions`, `market_candles`, `spot_transactions`, `spot_plan_levels`.
 
 ## Mulai cepat (lokal)
 

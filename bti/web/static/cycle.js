@@ -760,6 +760,11 @@ function renderCard() {
       : tile("Sinyal", "tidak ada", zone ? el("span", { class: "warn", text: `zona waspada (${zone.kind})` }) : "menunggu DCL terkonfirmasi"));
 
   if (open.length) tiles.lastElementChild.classList.add("sig-now");
+  const y4 = st.windows.four_year, nowTs = Date.now() / 1000, y4c = st.four_year_candidate;
+  const remind = nowTs < y4.start ? null : el("p", { class: "cyc-remind" },
+    nowTs < y4.end ? `Jendela 4-year low berjalan sampai ${fmtDate(y4.end)} (${Math.ceil((y4.end - nowTs) / DAY)} hari lagi). ` : `Jendela 4-year low sudah berakhir ${fmtDate(y4.end)}. `,
+    y4c ? `Low terendah sejauh ini ${fmtPrice(y4c.low)} (${fmtDate(y4c.ts)}), masih bisa berubah. ` : "",
+    el("a", { href: "/settings#four-year", text: "Masukkan di Setting" }), " kalau sudah jelas.");
 
   const ss = st.signal_stats;
   const kv = (k, ...v) => [el("dt", { text: k }), el("dd", {}, ...v)];
@@ -786,7 +791,7 @@ function renderCard() {
       kv("Sekarang", `bulan ke-${n.four_year_month}`, el("span", { class: "muted", text: " · teori 3 tahun naik + 1 tahun turun" })),
       kv("Low berikutnya", ...winBits(st.windows.four_year, "48 ± 3 bulan")),
       c4 && c4.top_ts ? kv("Top sejauh ini", `${fmtDate(c4.top_ts)} · ${fmtPrice(c4.top)}`) : [],
-      ph ? [] : kv("Catatan", el("span", { class: "warn", text: "4-year low baru belum dimasukkan; sinyal short mati sampai diperbarui" }))));
+      ph ? [] : kv("Catatan", el("span", { class: "warn", text: "4-year low baru belum dimasukkan di Setting; sinyal short mati sampai diisi" }))));
   const statCard = (k) => {
     const x = ss && ss[k];
     const cls = k === "long" ? "up" : "down";
@@ -809,7 +814,7 @@ function renderCard() {
       tip("Ukuran:", "posisi = saldo × risiko ÷ jarak stop; leverage maks menjaga likuidasi di luar stop (maks 10x)."),
       tip("Jadwal tidak presisi:", "di data 2020–2025 hanya 9 dari 36 jarak DCL jatuh di 55–75 hari (median 54 hari)."),
       tip("Aturan lengkap", "ada di bagian Aturan di bawah chart. Info saja, bukan saran investasi.")));
-  const rows = [tiles, openSignalBlock(st), details];
+  const rows = [remind, tiles, openSignalBlock(st), details].filter(Boolean);
   if (data.error) rows.push(el("div", { class: "note down", text: `Gagal mengambil data terbaru dari Binance (${data.error}); yang tampil data tersimpan terakhir.` }));
   const wasOpen = card.querySelector("details.cyc-details")?.open;
   card.replaceChildren(...rows);
