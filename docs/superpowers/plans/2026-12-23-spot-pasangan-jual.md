@@ -1,6 +1,6 @@
 # Spot Pasangan Jual Implementation Plan
 
-Status: Sedang dikerjakan (2026-12-23)
+Status: Selesai 2026-12-23, commit `f792e56..b6b166a`; di branch `feat/spot-pasangan-jual`, belum di-merge
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
@@ -30,8 +30,8 @@ Tingkat: sulit · Model: opus
 
 **Interfaces:** Produces `pair_ids(tx) -> list[int]`, `match_pairs(rows, strict=False) -> Pairs(sells: dict[int, dict], left: dict[int, float])`, `PairError`; `Summary.pair_profit_idr|pair_profit_pct|pair_count|pair_win_count`.
 
-- [ ] Test: pasangan pas, sebagian, beberapa BUY, BUY dijual bertahap, tanpa pasangan, pasangan tidak sah
-- [ ] Implementasi, test lulus, commit
+- [x] Test: pasangan pas, sebagian, beberapa BUY, BUY dijual bertahap, tanpa pasangan, pasangan tidak sah
+- [x] Implementasi, test lulus, commit
 
 ### Task 2: Kolom, penyimpanan, API
 Tingkat: sedang · Model: sonnet
@@ -40,17 +40,17 @@ Tingkat: sedang · Model: sonnet
 
 **Interfaces:** Body `pair_buy_ids: list[int] | None` (None = tidak berubah, [] = kosongkan). Output tiap transaksi: `pair_buy_ids`, `pair` (SELL), `pair_left` (BUY).
 
-- [ ] Test Review Focus lewat API, implementasi, test lulus, commit
+- [x] Test Review Focus lewat API, implementasi, test lulus, commit
 
 ### Task 3: Halaman Spot
 Tingkat: sedang · Model: sonnet
 
 **Files:** `bti/web/static/spot.js`, `bti/web/static/app.css`, `tests/test_spot_page.py`
 
-- [ ] Kartu, kolom ID dan profit, pilihan BUY di form, tooltip chart
-- [ ] Cek di browser (desktop dan HP), pytest, commit
+- [x] Kartu, kolom ID dan profit, pilihan BUY di form, tooltip chart
+- [x] Cek di browser (desktop dan HP), pytest, commit
 
 ### Task 4: Catatan
 Tingkat: gampang · Model: haiku
 
-- [ ] Changelog, status spec dan plan
+- [x] Changelog, status spec dan plan
