@@ -6,7 +6,7 @@ import asyncio
 import csv
 import io
 from datetime import datetime, timedelta, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
@@ -14,13 +14,17 @@ from pydantic import BaseModel, Field
 
 from bti.auth import check_origin, require_user
 from bti.spot import store
-from bti.spot.calc import LedgerError, ordered, summarize
+from bti.spot.calc import LedgerError, PairError, Pairs, match_pairs, ordered, pair_ids, summarize
 
 router = APIRouter(prefix="/api/spot")
 authed = [Depends(require_user)]
 mutating = [Depends(require_user), Depends(check_origin)]
 WIB = timedelta(hours=7)
 NOT_FOUND = "Transaksi tidak ditemukan."
+
+
+# BUYs a SELL sells. On update: None keeps the current pair, [] clears it.
+PairIds = Annotated[list[Annotated[int, Field(gt=0, le=2_147_483_647)]] | None, Field(max_length=20)]
 
 
 class TxCreate(BaseModel):
@@ -32,6 +36,7 @@ class TxCreate(BaseModel):
     fee_idr: float = Field(default=0.0, ge=0)
     exchange: str = Field(default="INDODAX", max_length=32)
     notes: str | None = Field(default=None, max_length=1000)
+    pair_buy_ids: PairIds = None
 
 
 class TxUpdate(BaseModel):
@@ -43,17 +48,20 @@ class TxUpdate(BaseModel):
     fee_idr: float | None = Field(default=None, ge=0)
     exchange: str | None = Field(default=None, max_length=32)
     notes: str | None = Field(default=None, max_length=1000)
+    pair_buy_ids: PairIds = None
 
 
 def _ts(dt: datetime) -> int:
     return int((dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp())
 
 
-def _out(r) -> dict:
+def _out(r, pairs: Pairs) -> dict:
+    """`pair`: profit of a paired SELL; `pair_left`: BTC of a BUY that no SELL has been paired with yet."""
     return {
         "id": r.id, "side": r.side, "executed_ts": r.executed_ts, "price_idr": float(r.price_idr),
         "quantity": float(r.quantity), "total_idr": float(r.total_idr), "fee_idr": float(r.fee_idr or 0),
         "exchange": r.exchange, "notes": r.notes, "created_ts": r.created_ts, "updated_ts": r.updated_ts,
+        "pair_buy_ids": pair_ids(r), "pair": pairs.sells.get(r.id), "pair_left": pairs.left.get(r.id),
     }
 
 
@@ -67,7 +75,7 @@ def _guard(fn):
         return fn()
     except store.TxError as e:
         raise HTTPException(422, str(e))
-    except LedgerError as e:
+    except (LedgerError, PairError) as e:
         raise HTTPException(422, f"Ditolak: {e}")
 
 
@@ -75,7 +83,8 @@ def _guard(fn):
 async def list_transactions(request: Request, side: Literal["BUY", "SELL"] | None = None):
     def run():
         with _db(request) as s:
-            return [_out(r) for r in store.list_tx(s, side)]
+            pairs = match_pairs(store.all_rows(s))   # needs the whole ledger, also when filtered
+            return [_out(r, pairs) for r in store.list_tx(s, side)]
     return await asyncio.to_thread(run)
 
 
@@ -83,10 +92,11 @@ async def list_transactions(request: Request, side: Literal["BUY", "SELL"] | Non
 async def create_transaction(request: Request, body: TxCreate):
     def run():
         with _db(request) as s:
-            return _out(store.create(
+            row = store.create(
                 s, side=body.side, executed_ts=_ts(body.executed_at), price_idr=body.price_idr,
                 quantity=body.quantity, total_idr=body.total_idr, fee_idr=body.fee_idr,
-                exchange=body.exchange, notes=body.notes))
+                exchange=body.exchange, notes=body.notes, pair_buy_ids=body.pair_buy_ids)
+            return _out(row, match_pairs(store.all_rows(s)))
     return await asyncio.to_thread(_guard, run)
 
 
@@ -97,8 +107,9 @@ async def update_transaction(request: Request, tx_id: int, body: TxUpdate):
             row = store.update(
                 s, tx_id, side=body.side, executed_ts=_ts(body.executed_at) if body.executed_at else None,
                 price_idr=body.price_idr, quantity=body.quantity, total_idr=body.total_idr,
-                fee_idr=body.fee_idr, exchange=body.exchange, notes=body.notes)
-            return None if row is None else _out(row)
+                fee_idr=body.fee_idr, exchange=body.exchange, notes=body.notes,
+                pair_buy_ids=body.pair_buy_ids)
+            return None if row is None else _out(row, match_pairs(store.all_rows(s)))
     out = await asyncio.to_thread(_guard, run)
     if out is None:
         raise HTTPException(404, NOT_FOUND)
@@ -135,6 +146,7 @@ async def chart(request: Request, tf: str = "1D", quote: Literal["IDR", "USDT"] 
     candles = await market.candles(tf, quote, days)
     btc, usdt = await market.ticker()
     sm = summarize(rows, btc, usdt)
+    pairs = match_pairs(rows)
     if quote == "USDT":
         live = round(btc / usdt, 2) if btc and usdt else None
         avg = sm.avg_buy_usdt
@@ -143,27 +155,29 @@ async def chart(request: Request, tf: str = "1D", quote: Literal["IDR", "USDT"] 
     if live is None and candles:
         live = candles[-1]["close"]
     return {"tf": tf, "quote": quote, "candles": candles, "live_price": live, "avg_buy_price": avg,
-            "usdt_idr": usdt, "transactions": [_out(r) for r in ordered(rows)]}
+            "usdt_idr": usdt, "transactions": [_out(r, pairs) for r in ordered(rows)]}
 
 
 @router.get("/transactions/export.csv", dependencies=authed)
 async def export_csv(request: Request):
     def run():
         with _db(request) as s:
-            return store.list_tx(s)
-    rows = await asyncio.to_thread(run)
+            rows = store.list_tx(s)
+            return rows, match_pairs(rows)
+    rows, pairs = await asyncio.to_thread(run)
     buf = io.StringIO()
     buf.write("\ufeff")
     w = csv.writer(buf)
     w.writerow(["id", "executed_at_wib", "side", "price_idr", "quantity", "total_idr", "fee_idr", "net_idr",
-                "exchange", "notes"])
+                "exchange", "notes", "pair_buy_ids", "pair_profit_idr"])
     for r in rows:
         total, fee = float(r.total_idr), float(r.fee_idr or 0)
         net = total + fee if r.side == "BUY" else total   # money paid / received; total is after the fee
         when = datetime.fromtimestamp(r.executed_ts, timezone.utc) + WIB
         w.writerow([r.id, when.strftime("%Y-%m-%d %H:%M:%S"), r.side, f"{float(r.price_idr):.4f}",
                     f"{float(r.quantity):.10f}", f"{total:.2f}", f"{fee:.2f}", f"{net:.2f}", r.exchange,
-                    r.notes or ""])
+                    r.notes or "", " ".join(map(str, pair_ids(r))),
+                    f"{pairs.sells[r.id]['profit_idr']:.2f}" if r.id in pairs.sells else ""])
     stamp = (datetime.now(timezone.utc) + WIB).strftime("%Y%m%d_%H%M")
     return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="spot_btc_{stamp}.csv"'})

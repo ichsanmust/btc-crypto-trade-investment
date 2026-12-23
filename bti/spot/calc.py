@@ -10,10 +10,12 @@ Ported from mexc-ai-setup-scanner `compute_spot_asset_summaries`, with these cha
   received (the fee is taken out of the BTC), nominal = price x BTC, paid = nominal + fee. SELL:
   nominal = price x BTC - fee, the rupiah received.
 - a SELL may not exceed the BTC held at that moment (`check_ledger`); the API refuses such a ledger.
+- a SELL may name the BUYs it sells (`match_pairs`, spec 2026-12-23-spot-pasangan-jual): its profit against those
+  BUYs is extra information and never part of realized or total PNL.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Iterable, Protocol
 
 DUST = 5e-11        # a balance at or under this after a SELL counts as zero (half the 1e-10 storage step)
@@ -37,6 +39,16 @@ class LedgerError(ValueError):
         super().__init__(f"jumlah jual {sold:.8f} BTC melebihi saldo {held:.8f} BTC pada waktu transaksi itu")
 
 
+class PairError(ValueError):
+    """A SELL names a BUY it cannot have sold."""
+
+
+@dataclass
+class Pairs:
+    sells: dict[int | None, dict] = field(default_factory=dict)  # by SELL id; SELLs without a usable pair are absent
+    left: dict[int | None, float] = field(default_factory=dict)  # by BUY id: BTC no SELL has been paired with yet
+
+
 @dataclass(frozen=True)
 class Summary:
     held_qty: float
@@ -57,6 +69,10 @@ class Summary:
     total_fee_idr: float
     buy_count: int
     sell_count: int
+    pair_profit_idr: float | None   # None: no SELL has a pair
+    pair_profit_pct: float | None
+    pair_count: int
+    pair_win_count: int
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -87,11 +103,67 @@ def _side(tx: Tx) -> str:
     return side
 
 
+def pair_ids(tx: Tx) -> list[int]:
+    """BUY ids a SELL was paired with (stored as "12,9"); always empty for a BUY."""
+    raw = getattr(tx, "pair_buy_ids", None)
+    return [int(x) for x in raw.split(",")] if raw and _side(tx) == "SELL" else []
+
+
+def match_pairs(rows: Iterable[Tx], strict: bool = False) -> Pairs:
+    """Profit of each paired SELL against the BUYs it names, newest BUY first. BTC sold beyond what those BUYs
+    still have is left out of the profit (`unmatched_qty`). `strict` raises PairError on a pair that cannot be;
+    otherwise such a BUY is skipped."""
+    rows = ordered(rows)
+    all_buys = {t.id for t in rows if _side(t) == "BUY"}
+    out = Pairs()
+    seen: dict[int | None, tuple[int, Tx]] = {}
+    for pos, tx in enumerate(rows):
+        qty = float(tx.quantity)
+        if _side(tx) == "BUY":
+            seen[tx.id] = (pos, tx)
+            out.left[tx.id] = qty
+            continue
+        ids = pair_ids(tx)
+        name = f"SELL #{tx.id}" if tx.id is not None else "SELL ini"
+        for i in ids:
+            if strict and i not in seen:
+                why = "tercatat setelah penjualan itu" if i in all_buys else "tidak ada"
+                raise PairError(f"{name} dipasangkan dengan BUY #{i}, tetapi BUY itu {why}.")
+        need, cost, used = qty, 0.0, []
+        for i in sorted((i for i in ids if i in seen), key=lambda i: seen[i][0], reverse=True):
+            if need <= TOLERANCE:
+                break
+            b, left = seen[i][1], out.left[i]
+            if left <= DUST:
+                if strict:
+                    raise PairError(f"{name} dipasangkan dengan BUY #{i}, tetapi BTC dari BUY itu sudah habis "
+                                    "dipasangkan dengan penjualan lain.")
+                continue
+            take = min(need, left)
+            cost += (float(b.total_idr) + float(b.fee_idr or 0)) * (take / float(b.quantity))
+            need -= take
+            out.left[i] = left - take if left - take > DUST else 0.0
+            used.append({"id": i, "quantity": round(take, 10)})
+        if not used:
+            continue
+        need = need if need > TOLERANCE else 0.0
+        cost, proceeds = round(cost, 2), round(float(tx.total_idr) * (1 - need / qty), 2)
+        profit = round(proceeds - cost, 2)
+        out.sells[tx.id] = {"buys": used, "matched_qty": round(qty - need, 10), "unmatched_qty": round(need, 10),
+                            "cost_idr": cost, "proceeds_idr": proceeds, "profit_idr": profit,
+                            "profit_pct": _pct(profit, cost)}
+    out.left = {k: round(v, 10) for k, v in out.left.items()}
+    return out
+
+
 def _pct(part: float | None, whole: float) -> float | None:
     return None if part is None or whole <= 0 else round(part / whole * 100.0, 2)
 
 
 def summarize(rows: Iterable[Tx], live_idr: float | None, usdt_idr: float | None) -> Summary:
+    rows = list(rows)
+    pairs = list(match_pairs(rows).sells.values())
+    pair_profit = round(sum(p["profit_idr"] for p in pairs), 2) if pairs else None
     held = cost = realized = bought = sold = fees = invested = 0.0
     buys = sells = 0
     for tx in ordered(rows):
@@ -144,4 +216,8 @@ def summarize(rows: Iterable[Tx], live_idr: float | None, usdt_idr: float | None
         total_fee_idr=round(fees, 2),
         buy_count=buys,
         sell_count=sells,
+        pair_profit_idr=pair_profit,
+        pair_profit_pct=_pct(pair_profit, sum(p["cost_idr"] for p in pairs)),
+        pair_count=len(pairs),
+        pair_win_count=sum(p["profit_idr"] > 0 for p in pairs),
     )

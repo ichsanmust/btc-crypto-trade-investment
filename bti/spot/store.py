@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from bti.models import SpotTransaction
-from bti.spot.calc import check_ledger
+from bti.spot.calc import check_ledger, match_pairs, pair_ids
 
 NEED_AMOUNT = "Isi salah satu: nominal Rp atau jumlah BTC."
 NEED_POSITIVE = "Jumlah BTC dan nominal Rp (setelah dikurangi fee) harus lebih dari 0."
@@ -35,10 +35,23 @@ def _notes(v: str | None) -> str | None:
     return (v or "").strip() or None
 
 
+def _pair(side: str, ids: list[int] | None) -> str | None:
+    """Stored form of the chosen BUY ids; a BUY never has any."""
+    if side.upper() != "SELL" or not ids:
+        return None
+    return ",".join(str(i) for i in dict.fromkeys(ids))
+
+
+def _check(rows: list) -> None:
+    check_ledger(rows)
+    match_pairs(rows, strict=True)
+
+
 def _view(row: SpotTransaction) -> SimpleNamespace:
     return SimpleNamespace(
         id=row.id, side=row.side, executed_ts=row.executed_ts, price_idr=row.price_idr, quantity=row.quantity,
         total_idr=row.total_idr, fee_idr=row.fee_idr, exchange=row.exchange, notes=row.notes,
+        pair_buy_ids=row.pair_buy_ids,
     )
 
 
@@ -77,15 +90,15 @@ def _amounts(side, price, qty, total, fee) -> tuple[Decimal, Decimal, Decimal]:
 
 def create(s: Session, *, side: str, executed_ts: int, price_idr, quantity=None, total_idr=None,
            fee_idr=0, exchange: str | None = None, notes: str | None = None,
-           now: int | None = None) -> SpotTransaction:
+           pair_buy_ids: list[int] | None = None, now: int | None = None) -> SpotTransaction:
     price, qty, total = _amounts(side, price_idr, quantity, total_idr, fee_idr)
     ts = int(time.time()) if now is None else now
     row = SpotTransaction(
         side=side.upper(), executed_ts=int(executed_ts), price_idr=price, quantity=qty, total_idr=total,
         fee_idr=_q(fee_idr or 0, P2), exchange=_exchange(exchange), notes=_notes(notes),
-        created_ts=ts, updated_ts=ts,
+        pair_buy_ids=_pair(side, pair_buy_ids), created_ts=ts, updated_ts=ts,
     )
-    check_ledger([*all_rows(s), row])  # row.id is still None here
+    _check([*all_rows(s), row])  # row.id is still None here
     s.add(row)
     s.commit()
     s.refresh(row)
@@ -93,7 +106,8 @@ def create(s: Session, *, side: str, executed_ts: int, price_idr, quantity=None,
 
 
 def update(s: Session, tx_id: int, *, side=None, executed_ts=None, price_idr=None, quantity=None,
-           total_idr=None, fee_idr=None, exchange=None, notes=None, now: int | None = None) -> SpotTransaction | None:
+           total_idr=None, fee_idr=None, exchange=None, notes=None,
+           pair_buy_ids: list[int] | None = None, now: int | None = None) -> SpotTransaction | None:
     row = get(s, tx_id)
     if row is None:
         return None
@@ -109,6 +123,8 @@ def update(s: Session, tx_id: int, *, side=None, executed_ts=None, price_idr=Non
     new.price_idr, new.quantity, new.total_idr = price, qty, total
     if side is not None:
         new.side = side.upper()
+    # None keeps the pair, [] clears it; a row that becomes a BUY loses it
+    new.pair_buy_ids = _pair(new.side, pair_ids(row) if pair_buy_ids is None else pair_buy_ids)
     if executed_ts is not None:
         new.executed_ts = int(executed_ts)
     if fee_idr is not None:
@@ -117,8 +133,9 @@ def update(s: Session, tx_id: int, *, side=None, executed_ts=None, price_idr=Non
         new.exchange = _exchange(exchange)
     if notes is not None:
         new.notes = _notes(notes)
-    check_ledger([new if r.id == tx_id else r for r in all_rows(s)])
-    for k in ("side", "executed_ts", "price_idr", "quantity", "total_idr", "fee_idr", "exchange", "notes"):
+    _check([new if r.id == tx_id else r for r in all_rows(s)])
+    for k in ("side", "executed_ts", "price_idr", "quantity", "total_idr", "fee_idr", "exchange", "notes",
+              "pair_buy_ids"):
         setattr(row, k, getattr(new, k))
     row.updated_ts = int(time.time()) if now is None else now
     s.commit()
@@ -130,7 +147,11 @@ def delete(s: Session, tx_id: int) -> bool:
     row = get(s, tx_id)
     if row is None:
         return False
-    check_ledger([r for r in all_rows(s) if r.id != tx_id])
+    rows = all_rows(s)
+    users = [f"#{r.id}" for r in rows if tx_id in pair_ids(r)]
+    if users:
+        raise TxError(f"BUY #{tx_id} masih dipasangkan dengan SELL {', '.join(users)}. Ubah pasangan di SELL itu dulu.")
+    _check([r for r in rows if r.id != tx_id])
     s.delete(row)
     s.commit()
     return True
