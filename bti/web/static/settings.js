@@ -30,6 +30,7 @@ function renderSettings(s) {
   const chat = el("input", { id: "s-telegram_chat_id", name: "telegram_chat_id", type: "text", inputmode: "text",
     autocomplete: "off", value: s.telegram_chat_id, placeholder: "contoh -1001234567890 atau @nama_channel" });
   const alert = el("input", { id: "s-cycle_alert_telegram", name: "cycle_alert_telegram", type: "checkbox", checked: s.cycle_alert_telegram });
+  const spot = el("input", { id: "s-spot_alert_telegram", name: "spot_alert_telegram", type: "checkbox", checked: s.spot_alert_telegram });
   $("settings-fields").replaceChildren(
     el("div", { class: "field" },
       el("label", { for: token.id, text: "Token bot Telegram" }), token,
@@ -41,7 +42,10 @@ function renderSettings(s) {
       el("p", { class: "error", "data-error": "telegram_chat_id" })),
     el("label", { class: "check", for: alert.id }, alert,
       el("span", {}, "Alert Telegram halaman Cycle ", el("span", { class: "muted", text: "· sinyal long/short, keluar posisi, zona waspada (info saja)" }))),
-    el("p", { class: "error", "data-error": "cycle_alert_telegram" }));
+    el("p", { class: "error", "data-error": "cycle_alert_telegram" }),
+    el("label", { class: "check", for: spot.id }, spot,
+      el("span", {}, "Alert Telegram halaman Spot ", el("span", { class: "muted", text: "· target jual BUY tersentuh (info saja, dicek tiap 30 detik selama aplikasi hidup)" }))),
+    el("p", { class: "error", "data-error": "spot_alert_telegram" }));
   $("settings-save").disabled = false;
 }
 
@@ -59,6 +63,8 @@ async function saveSettings(ev) {
   if (chat !== view.saved.telegram_chat_id) changes.telegram_chat_id = chat;
   const alert = form.elements.cycle_alert_telegram.checked;
   if (alert !== view.saved.cycle_alert_telegram) changes.cycle_alert_telegram = alert;
+  const spot = form.elements.spot_alert_telegram.checked;
+  if (spot !== view.saved.spot_alert_telegram) changes.spot_alert_telegram = spot;
   if (!Object.keys(changes).length) {
     msg.textContent = "Tidak ada perubahan.";
     return;

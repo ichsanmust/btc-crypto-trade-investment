@@ -357,7 +357,90 @@ async function loadTxs(showLoading) {
   }
 }
 
+// ---- open BUYs and sell targets -----------------------------------------------------------------
+async function loadLots() {
+  try {
+    st.lots = await api("/api/spot/lots");
+    renderLots();
+  } catch (e) {
+    if (!st.lots) $("lots").replaceChildren(el("div", { class: "empty down", text: `Gagal memuat BUY terbuka: ${e.message || e}` }));
+  }
+}
+
+function targetCell(x) {
+  if (x.target_idr == null) return [el("span", { class: "spot-pair-sub", text: "belum diisi" })];
+  const state = x.target_reached ? "tersentuh sekarang" : x.target_hit_ts ? `alert terkirim ${fmtDT(x.target_hit_ts)}`
+    : st.lots.live_idr ? `${pct((x.target_idr / st.lots.live_idr - 1) * 100)} dari harga live` : "";
+  return [el("span", { class: "num", text: rp(x.target_idr) }),
+    el("span", { class: `spot-pair-sub ${x.target_reached ? "spot-hit" : ""}`, text: `hasil ${rpSigned(x.target_pnl_idr)} (${pct(x.target_pnl_pct)})` }),
+    el("span", { class: `spot-pair-sub ${x.target_reached ? "spot-hit" : ""}`, text: state })];
+}
+
+function renderLots() {
+  const d = st.lots, th = (t, r) => el("th", { class: r ? "r" : "", text: t });
+  $("lots-note").textContent = d.lots.length ? `${d.lots.length} BUY masih memegang BTC` : "";
+  $("lots-foot").textContent = d.lots.length
+    ? `Impas dan hasil sudah dikurangi fee beli dan fee jual ${fmtNum(d.sell_fee_pct, 2)}%. Alert target dinyalakan di Setting.`
+      + (d.unpaired_sells ? ` ${d.unpaired_sells} SELL belum dipasangkan, jadi sisa BTC di sini lebih besar dari yang sebenarnya.` : "")
+    : "";
+  if (!d.lots.length) { $("lots").replaceChildren(el("div", { class: "empty", text: "Tidak ada BUY yang masih memegang BTC." })); return; }
+  // keep keyboard focus on the same button across the 10 s refresh
+  const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.lot : null;
+  $("lots").replaceChildren(el("table", { class: "table-blocks spot-table" },
+    el("thead", {}, el("tr", {}, th("BUY"), th("Harga beli", 1), th("Sisa BTC", 1), th("Impas jual", 1), th("Hasil kalau dijual", 1), th("Target", 1), th("Aksi", 1))),
+    el("tbody", {}, d.lots.map((x) => el("tr", {},
+      el("td", { "data-label": "BUY" }, el("span", { class: "num", text: `#${x.id}` }), el("span", { class: "spot-pair-sub", text: fmtDT(x.executed_ts) })),
+      el("td", { class: "r num", "data-label": "Harga beli", text: rp(x.price_idr) }),
+      el("td", { class: "r num", "data-label": "Sisa BTC", text: btc(x.left) }),
+      el("td", { class: "r num", "data-label": "Impas jual", text: rp(x.breakeven_idr) }),
+      el("td", { class: "r", "data-label": "Hasil kalau dijual" }, el("span", { class: `num spot-pnl ${sign(x.pnl_idr)}`, text: rpSigned(x.pnl_idr) }),
+        el("span", { class: "spot-pair-sub", text: pct(x.pnl_pct) })),
+      el("td", { class: "r", "data-label": "Target" }, ...targetCell(x)),
+      el("td", { class: "r spot-act" }, el("button", { type: "button", class: "pill", "data-lot": x.id, text: x.target_idr == null ? "Isi target" : "Ubah target",
+        "aria-label": `Target BUY ${x.id}`, onclick: (e) => openTarget(x, e.currentTarget) })))))));
+  if (focus) { const b = $("lots").querySelector(`[data-lot="${focus}"]`); if (b) b.focus(); }
+}
+
+function openTarget(x, opener) {
+  const price = el("input", { id: "g-price", type: "text", inputmode: "decimal", autocomplete: "off", value: x.target_idr == null ? "" : toField(x.target_idr, 4), placeholder: "Rp per 1 BTC" });
+  const pc = el("input", { id: "g-pct", type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "mis. 5" });
+  const hint = el("p", { class: "hint spot-hint", "aria-live": "polite" });
+  const err = el("p", { class: "error", role: "alert" });
+  let last = null;
+  const show = () => {
+    const p = last === "pct" ? x.breakeven_idr * (1 + num(pc.value) / 100) : num(price.value);
+    hint.textContent = p > 0 ? `Jual di ${rp(p)}: hasil bersih sekitar ${rpSigned((p / x.breakeven_idr - 1) * x.cost_idr)} (${pct((p / x.breakeven_idr - 1) * 100)}).`
+      : `Harga impas BUY ini ${rp(x.breakeven_idr)}.`;
+  };
+  bindMoney(price, 4, () => { last = "price"; pc.value = ""; show(); });
+  bindMoney(pc, 2, () => { last = "pct"; price.value = num(pc.value) > 0 ? toField(x.breakeven_idr * (1 + num(pc.value) / 100), 0) : ""; show(); });
+  const save = el("button", { type: "submit", class: "btn primary", text: "Simpan target" });
+  const send = (btn, label, body) => busy(btn, label, async () => {
+    try {
+      await api(`/api/spot/transactions/${x.id}/target`, { method: "PUT", body });
+      closeModal();
+      loadLots();
+    } catch (e) { err.textContent = e.message || String(e); }
+  });
+  const clear = x.target_idr == null ? null : el("button", { type: "button", class: "btn", text: "Hapus target", onclick: (ev) => send(ev.currentTarget, "Menghapus…", {}) });
+  const form = el("form", { class: "sec-body spot-form", novalidate: true },
+    el("div", { class: "form-grid" },
+      el("div", { class: "field" }, el("label", { for: "g-price", text: "Harga target (Rp)" }), price),
+      el("div", { class: "field" }, el("label", { for: "g-pct", text: "atau untung bersih (%)" }), pc)),
+    hint, err, el("div", { class: "actions" }, save, clear, el("button", { type: "button", class: "btn", text: "Batal", onclick: closeModal })));
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    err.textContent = "";
+    const v = last === "pct" ? num(pc.value) : num(price.value);
+    if (!(v > 0)) { err.textContent = "Isi harga target atau persen untung, lebih dari 0."; return; }
+    send(save, "Menyimpan…", last === "pct" ? { target_pct: v } : { target_idr: v });
+  });
+  show();
+  openModal(`Target jual BUY #${x.id}`, form, opener, { cls: "spot-modal-sm" });
+}
+
 function reloadAll() {
+  loadLots();
   loadSummary();
   loadChart(true);
   loadTxs();
@@ -756,8 +839,10 @@ connectWs(() => {});  // nav price and status only
 loadSummary();
 loadChart(false);
 loadTxs();
+loadLots();
 setInterval(() => {
   if (document.hidden || modal) return;
   loadSummary();
   loadChart(true);
+  loadLots();
 }, LIVE_MS);
