@@ -12,6 +12,7 @@ from dataclasses import asdict
 from bti.cycle.alerts import alert_events
 from bti.cycle.dayinfo import day_at
 from bti.cycle.detect import cycle_state, phase_at
+from bti.cycle.fouryear import KEY as LOWS_KEY, candidate, merged, new_low
 from bti.cycle.signals import replay_dcl
 from bti.cycle.source import STEP
 from bti.cycle.store import last_time, load, sync_interval
@@ -39,7 +40,7 @@ class CycleService:
         self._task: asyncio.Task | None = None
         self._state: dict | None = None
         self._state_key: tuple | None = None
-        self._daily: tuple | None = None   # (daily candles, their DCL replay) behind _state
+        self._daily: tuple | None = None   # what _state was built from: daily candles, DCL replay, 4-year lows
         self._live: dict[str, tuple[int, dict]] = {}
 
     async def start(self) -> None:
@@ -104,7 +105,7 @@ class CycleService:
         state = await asyncio.to_thread(self.state, now)
         if not state.get("ready"):
             return 0
-        events = alert_events(state)
+        events = alert_events(state, now)
 
         def load_sent():
             with self.sf() as s:
@@ -135,24 +136,50 @@ class CycleService:
     def state(self, now: int) -> dict:
         with self.sf() as s:
             last = {iv: last_time(s, iv) for iv in STEP}
-            key = (last["1d"], now // 86400)
+            extra = get_state(s, LOWS_KEY) or []
+            key = (last["1d"], now // 86400, tuple(map(tuple, extra)))
             if self._state is None or self._state_key != key:
                 daily = load(s, "1d", None, DAILY_ALL)
-                self._state, self._daily = cycle_state(daily, now), (daily, replay_dcl(daily))
+                known = merged(extra)
+                st = cycle_state(daily, now, known)
+                st["four_year_candidate"] = candidate(daily, st["windows"]["four_year"]["start"])
+                self._state, self._daily = st, (daily, replay_dcl(daily), known)
                 self._state_key = key
         return {**self._state, "data": {"filling": self.filling, "last": last, "error": self.error}}
+
+    def four_year(self, now: int) -> dict:
+        """What the Setting page shows about the 4-year lows."""
+        st = self.state(now)
+        return {"lows": st["four_year"], "window": st["windows"]["four_year"], "phase": st["now"]["phase"],
+                "candidate": st["four_year_candidate"]}
+
+    def add_low(self, date: str) -> None:
+        """ValueError when the date cannot be a new 4-year low."""
+        with self.sf() as s:
+            extra = get_state(s, LOWS_KEY)
+            set_state(s, LOWS_KEY, new_low(load(s, "1d", None, DAILY_ALL), extra, date))
+
+    def remove_low(self, date: str) -> bool:
+        """Only lows entered on the Setting page can be removed."""
+        with self.sf() as s:
+            extra = get_state(s, LOWS_KEY) or []
+            keep = [x for x in extra if x[0] != date]
+            if len(keep) == len(extra):
+                return False
+            set_state(s, LOWS_KEY, keep)
+            return True
 
     def moments(self, now: int, at: int, times: dict) -> dict:
         """Cycle position at `at`, and the day number of each {id: ts}, for the Spot page."""
         st = self.state(now)
         if not st["ready"]:
             return {"ready": False}
-        daily, rep = self._daily
+        daily, rep, known = self._daily
         cur = day_at(daily, rep, at)
         kinds = ["hari ke-40"] if cur and cur["zone"] else []
         kinds += [z["kind"] for z in st["zones"] if z["kind"] == "jendela WCL" and z["start"] <= at <= z["end"]]
         return {"ready": True, "at": at, "day": cur and cur["day"], "dcl_ts": cur and cur["dcl_ts"],
-                "phase": phase_at(at), "zone": kinds, "zones": st["zones"],
+                "phase": phase_at(at, known), "zone": kinds, "zones": st["zones"],
                 "tx": {k: day_at(daily, rep, ts) for k, ts in times.items()}}
 
     async def live(self, interval: str, now: int) -> dict:

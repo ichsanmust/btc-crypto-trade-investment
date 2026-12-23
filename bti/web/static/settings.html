@@ -33,6 +33,23 @@
         </div>
       </section>
       <section class="section">
+        <div class="section-head" id="four-year"><h3>4-year low</h3><span class="aside" id="low-phase"></span></div>
+        <form class="sec-body" id="low-form" novalidate>
+          <div id="low-list"><div class="muted">Memuat&hellip;</div></div>
+          <div class="field">
+            <label for="low-date">Tanggal 4-year low baru (UTC)</label>
+            <input id="low-date" name="date" type="date" required>
+            <span class="hint" id="low-hint"></span>
+            <p class="error" id="low-error" role="alert"></p>
+          </div>
+          <p class="note">Harga low diambil dari candle harian Binance. Begitu disimpan, fase dihitung ulang dari tanggal itu: menjadi bull, dan sinyal short baru berhenti. Sinyal short sesudah tanggal itu juga hilang dari riwayat. Isi hanya kalau low-nya sudah jelas; bisa dihapus lagi.</p>
+          <div class="actions">
+            <button class="btn" type="submit" id="low-save">Simpan 4-year low</button>
+            <span class="note" id="low-msg" role="status"></span>
+          </div>
+        </form>
+      </section>
+      <section class="section">
         <div class="section-head"><h3>Ganti password</h3></div>
         <form class="sec-body" id="password-form" novalidate>
           <div class="field">
