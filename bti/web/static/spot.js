@@ -71,6 +71,22 @@ function tile(label, main, sub, cls = "") {
     el("span", { class: `cyc-tile-main ${cls}`, text: main }), el("span", { class: "cyc-tile-sub", text: sub }));
 }
 
+// Profit of the SELLs against the BUYs chosen for them. Extra information: never added to the total PNL.
+function pairTile(s) {
+  const open = s.sell_count - (s.pair_count || 0);
+  const sub = s.pair_count
+    ? `${s.pair_profit_pct == null ? "" : `${pct(s.pair_profit_pct)} · `}${s.pair_win_count} dari ${s.pair_count} jual untung${open ? ` · ${open} belum dipasangkan` : ""}`
+    : "pilih BUY yang dijual lewat Edit di transaksi SELL";
+  const t = tile("Realized PNL jual beli pendek", rpSigned(s.pair_profit_idr), sub, sign(s.pair_profit_idr));
+  t.title = "Hasil jual dibanding harga BUY yang dipilih, setelah fee. Info saja: Realized PNL memakai rata-rata semua pembelian, dan Total PNL tidak menambahkan angka ini.";
+  return t;
+}
+
+const SAT = 5e-9;   // less BTC than this shows as 0.00000000, so it is not worth mentioning
+function pairText(p) {
+  return `jual dari ${p.buys.map((b) => `#${b.id}`).join(", ")}${p.unmatched_qty >= SAT ? ` · ${btc(p.unmatched_qty)} BTC tanpa pasangan` : ""}`;
+}
+
 function renderKpis() {
   const s = st.summary;
   if (!s) return;
@@ -79,6 +95,7 @@ function renderKpis() {
     tile("Nilai sekarang", rp(s.current_value_idr), s.usdt_idr ? `kurs 1 USDT = ${rp(s.usdt_idr)}` : "kurs USDT belum ada"),
     tile("Floating PNL", rpSigned(s.floating_pnl_idr), s.floating_pnl_pct == null ? "belum ada posisi" : pct(s.floating_pnl_pct), sign(s.floating_pnl_idr)),
     tile("Realized PNL", rpSigned(s.realized_pnl_idr), `total fee ${rp(s.total_fee_idr)}`, sign(s.realized_pnl_idr)),
+    pairTile(s),
     tile("Total PNL", rpSigned(s.total_pnl_idr),
       s.total_pnl_pct == null ? "belum ada pembelian" : `${pct(s.total_pnl_pct)} dari total pembelian ${rp(s.invested_idr)}`, sign(s.total_pnl_idr)));
 }
@@ -238,12 +255,15 @@ function tipBody(g) {
   const out = [];
   for (const tx of g.txs) {
     out.push(el("div", { class: "spot-tip-tx" },
-      el("div", { class: "tip-head" }, el("span", { class: `tip-who ${tx.side === "BUY" ? "buy" : "sell"}`, text: tx.side }),
+      el("div", { class: "tip-head" }, el("span", { class: `tip-who ${tx.side === "BUY" ? "buy" : "sell"}`, text: `${tx.side} #${tx.id}` }),
         el("span", { class: "tip-time num", text: `${fmtDT(tx.executed_ts)} WIB` })),
       el("div", { class: "tip-body" },
         `Harga ${rp(tx.price_idr)} · ${btc(tx.quantity)} BTC · nominal ${rp(tx.total_idr)} · fee ${rp(tx.fee_idr)}`
         + (st.quote === "USDT" && st.chart.usdt_idr ? ` · ≈ ${fmtNum(tx.price_idr / st.chart.usdt_idr, 2)} USDT/BTC` : "")
-        + (tx.notes ? ` · ${tx.notes}` : ""))));
+        + (tx.notes ? ` · ${tx.notes}` : "")),
+      tx.pair ? el("div", { class: "tip-body" }, "Profit pasangan ",
+        el("b", { class: `spot-pnl ${sign(tx.pair.profit_idr)}`, text: `${rpSigned(tx.pair.profit_idr)} (${pct(tx.pair.profit_pct)})` }),
+        ` · ${pairText(tx.pair)}`) : null));
   }
   return out;
 }
@@ -405,6 +425,13 @@ function whenCell(ts) {
   return [el("span", { class: "num", text: s.slice(0, cut) }), el("span", { class: "num spot-when-t", text: `${s.slice(cut + 1)} WIB` })];
 }
 
+function pairCell(tx) {
+  if (tx.side !== "SELL") return [];
+  if (!tx.pair) return [el("span", { class: "spot-pair-sub", text: "belum dipasangkan" })];
+  return [el("span", { class: `num spot-pnl ${sign(tx.pair.profit_idr)}`, text: rpSigned(tx.pair.profit_idr) }),
+    el("span", { class: "spot-pair-sub", text: `${pct(tx.pair.profit_pct)} · ${pairText(tx.pair)}` })];
+}
+
 function renderTable() {
   const rows = st.txs;
   const pages = Math.max(1, Math.ceil(rows.length / st.per));
@@ -419,17 +446,17 @@ function renderTable() {
   const th = (t, r) => el("th", { class: r ? "r" : "", text: t });
   const body = slice.map((tx) => el("tr", {},
     el("td", { class: "spot-when", "data-label": "Waktu" }, ...whenCell(tx.executed_ts)),
-    el("td", { "data-label": "Jenis" }, sideBadge(tx.side)),
+    el("td", { "data-label": "Jenis" }, sideBadge(tx.side), el("span", { class: "num spot-id", text: `#${tx.id}` })),
     el("td", { class: "r num", "data-label": "Harga", text: rp(tx.price_idr) }),
     el("td", { class: "r num", "data-label": "BTC", text: btc(tx.quantity) }),
-    el("td", { class: "r num", "data-label": "Nominal", text: rp(tx.total_idr) }),
-    el("td", { class: "r num", "data-label": "Fee", text: rp(tx.fee_idr) }),
+    el("td", { class: "r num", "data-label": "Nominal" }, rp(tx.total_idr), el("span", { class: "spot-pair-sub", text: `fee ${rp(tx.fee_idr)}` })),
+    el("td", { class: "r spot-pair", "data-label": "Profit pasangan" }, ...pairCell(tx)),
     el("td", { class: "spot-notes", "data-label": "Catatan", text: tx.notes || "" }),
     el("td", { class: "r spot-act" },
       el("button", { type: "button", class: "pill", text: "Edit", "aria-label": `Edit transaksi ${tx.id}`, onclick: (e) => openForm(tx, e.currentTarget) }),
       el("button", { type: "button", class: "pill pill-danger", text: "Hapus", "aria-label": `Hapus transaksi ${tx.id}`, onclick: (e) => openDelete(tx, e.currentTarget) }))));
   $("table").replaceChildren(el("table", { class: "table-blocks spot-table" },
-    el("thead", {}, el("tr", {}, th("Waktu (WIB)"), th("Jenis"), th("Harga", 1), th("Jumlah BTC", 1), th("Nominal", 1), th("Fee", 1), th("Catatan"), th("Aksi", 1))),
+    el("thead", {}, el("tr", {}, th("Waktu (WIB)"), th("Jenis · ID"), th("Harga", 1), th("Jumlah BTC", 1), th("Nominal · Fee", 1), th("Profit pasangan", 1), th("Catatan"), th("Aksi", 1))),
     el("tbody", {}, body)));
   const go = (p) => { st.page = p; renderTable(); };
   $("pager").replaceChildren(
@@ -519,6 +546,49 @@ function openForm(tx, opener) {
   bindMoney(f.fee, 2, preview);
   f.side.addEventListener("change", preview);
 
+  // SELL only: which BUYs are being sold. Optional; nothing is picked for the user.
+  const picked = new Set(tx && tx.pair_buy_ids ? tx.pair_buy_ids : []);
+  const own = new Map(tx && tx.pair ? tx.pair.buys.map((b) => [b.id, b.quantity]) : []);
+  let buys = null;   // null until loaded: then the pair is not sent, so an edit keeps it
+  const pairList = el("div", { class: "spot-pick", role: "group", "aria-label": "BUY yang dijual" });
+  const pairSum = el("p", { class: "hint spot-pick-sum", "aria-live": "polite" });
+  const pairBox = el("div", { class: "field" }, el("span", { class: "spot-pick-lbl", text: "Menjual BUY yang mana? (opsional)" }), pairList, pairSum);
+  const free = (b) => (b.pair_left || 0) + (own.get(b.id) || 0);   // on edit, this SELL's own share counts as free
+  const pairNote = () => {
+    if (!buys) { pairSum.textContent = ""; return; }
+    if (!picked.size) { pairSum.textContent = "Kosong = tidak dihitung di Realized PNL jual beli pendek."; return; }
+    const sum = buys.filter((b) => picked.has(b.id)).reduce((a, b) => a + free(b), 0), qty = num(f.qty.value);
+    pairSum.textContent = `Sisa BTC di BUY terpilih: ${btc(sum)}.`
+      + (qty - sum >= SAT ? ` Jumlah jual lebih banyak ${btc(qty - sum)} BTC; kelebihannya tidak dihitung.` : "");
+  };
+  const renderPairs = () => {
+    const at = f.time.value ? Date.parse(`${f.time.value}:59+07:00`) / 1000 : Infinity;
+    const rows = buys.filter((b) => picked.has(b.id) || (b.executed_ts <= at && free(b) >= SAT));
+    pairList.replaceChildren(...(rows.length ? rows.map((b) => {
+      const box = el("input", { type: "checkbox", checked: picked.has(b.id) });
+      box.addEventListener("change", () => { if (box.checked) picked.add(b.id); else picked.delete(b.id); pairNote(); });
+      return el("label", { class: "spot-pick-row" }, box,
+        el("span", { class: "num" }, el("b", { text: `#${b.id} · ${rp(b.price_idr)}` }),
+          el("span", { class: "spot-pair-sub", text: `${fmtDT(b.executed_ts)} · sisa ${btc(free(b))} BTC` })));
+    }) : [el("span", { class: "spot-pair-sub", text: "Tidak ada BUY yang masih tersisa sebelum waktu ini." })]));
+    pairNote();
+  };
+  const syncPairs = async () => {
+    pairBox.hidden = f.side.value !== "SELL";
+    if (pairBox.hidden) return;
+    if (buys) { renderPairs(); return; }
+    pairList.replaceChildren(el("span", { class: "spot-pair-sub", text: "Memuat daftar BUY…" }));
+    try {
+      buys = await api("/api/spot/transactions?side=BUY");
+      renderPairs();
+    } catch (e) {
+      pairList.replaceChildren(el("span", { class: "spot-pair-sub", text: `Gagal memuat daftar BUY: ${e.message || e}` }));
+    }
+  };
+  f.side.addEventListener("change", syncPairs);
+  f.time.addEventListener("change", () => { if (buys) renderPairs(); });
+  for (const i of [f.price, f.total, f.qty, f.fee]) i.addEventListener("input", pairNote);
+
   const live = el("button", { type: "button", class: "linkbtn spot-live", text: "Pakai harga live", onclick: () => {
     const p = st.summary && st.summary.live_idr;
     if (p) { f.price.value = toField(p, 4); preview(); f.price.focus(); }
@@ -533,6 +603,7 @@ function openForm(tx, opener) {
       field("f-total", "Nominal (Rp)", f.total),
       field("f-qty", "Jumlah BTC", f.qty)),
     hint,
+    pairBox,
     el("div", { class: "form-grid" },
       field("f-exchange", "Exchange", f.exchange),
       field("f-notes", "Catatan", f.notes)),
@@ -548,6 +619,7 @@ function openForm(tx, opener) {
     if (!edit && !last) { err.textContent = "Isi salah satu: nominal Rp atau jumlah BTC."; return; }
     const body = { side: f.side.value, executed_at: `${f.time.value}:00+07:00`, price_idr: price, fee_idr: num(f.fee.value),
       exchange: f.exchange.value.trim() || "INDODAX", notes: f.notes.value.trim() };
+    if (body.side === "SELL" && buys) body.pair_buy_ids = [...picked];
     if (last === "total") body.total_idr = num(f.total.value);
     if (last === "qty") body.quantity = num(f.qty.value);
     if (last && !(body.total_idr > 0 || body.quantity > 0)) { err.textContent = "Nominal atau jumlah BTC harus lebih dari 0."; return; }
@@ -561,7 +633,8 @@ function openForm(tx, opener) {
       }
     });
   });
-  openModal(edit ? "Edit transaksi" : "Catat transaksi", form, opener);
+  openModal(edit ? `Edit transaksi #${tx.id}` : "Catat transaksi", form, opener);
+  syncPairs();
 }
 
 function openDelete(tx, opener) {

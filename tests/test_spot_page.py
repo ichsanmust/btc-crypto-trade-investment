@@ -42,3 +42,9 @@ def test_spot_js_ids_exist_in_html():
     js = (STATIC / "spot.js").read_text()
     for ident in set(re.findall(r"\$\(\"([\w-]+)\"\)", js)):
         assert f'id="{ident}"' in html, ident
+
+
+def test_spot_js_shows_and_sends_the_pair():
+    js = (STATIC / "spot.js").read_text()
+    assert "Realized PNL jual beli pendek" in js and "Menjual BUY yang mana? (opsional)" in js
+    assert 'if (body.side === "SELL" && buys) body.pair_buy_ids = [...picked];' in js
