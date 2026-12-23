@@ -1,6 +1,6 @@
 # Spot Pasangan Jual Implementation Plan
 
-Status: Selesai 2026-12-23, commit `f792e56..b6b166a`; di branch `feat/spot-pasangan-jual`, belum di-merge
+Status: Selesai 2026-12-23, commit `f792e56..b6b166a`; merge `1c0a295`. Aktif di lokal sejak 2026-12-23; belum di VPS
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 

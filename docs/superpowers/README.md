@@ -48,7 +48,7 @@ Bug fix:
 
 | Tanggal | Topik | Spec | Plan | Status | Commit |
 |---|---|---|---|---|---|
-| 2026-12-23 | Spot: pasangan BUY pada SELL dan realized PNL jual beli pendek | [specs/2026-12-23-spot-pasangan-jual.md](specs/2026-12-23-spot-pasangan-jual.md) | [plans/2026-12-23-spot-pasangan-jual.md](plans/2026-12-23-spot-pasangan-jual.md) | Selesai 2026-12-23, belum di-merge | `f792e56..b6b166a` |
+| 2026-12-23 | Spot: pasangan BUY pada SELL dan realized PNL jual beli pendek | [specs/2026-12-23-spot-pasangan-jual.md](specs/2026-12-23-spot-pasangan-jual.md) | [plans/2026-12-23-spot-pasangan-jual.md](plans/2026-12-23-spot-pasangan-jual.md) | Selesai 2026-12-23, aktif di lokal; belum di VPS | `f792e56..b6b166a` (merge `1c0a295`) |
 | 2026-12-19 | Halaman Spot: pelacak BTC spot Indodax (avg buy, tanda beli/jual, PNL) | [specs/2026-12-19-spot-indodax.md](specs/2026-12-19-spot-indodax.md) | [plans/2026-12-19-spot-indodax.md](plans/2026-12-19-spot-indodax.md) | Selesai 2026-12-19, aktif di lokal; belum di VPS | `5636b71..df79d4c` (merge `c7af24a`) |
 
 ## Daftar bug fix
