@@ -1316,6 +1316,12 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.74); }
 .spot-pnl.up { color: var(--up); }
 .spot-pnl.down { color: var(--down-text); }
 .spot-pair-sub { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.spot-cycle { color: var(--text-soft); }
+.spot-cycle:empty { display: none; }
+.spot-cycle .k { color: var(--muted); }
+.spot-warn { color: var(--manage) !important; }
+.spot-zones { z-index: 2; }
+.spot-zones .cycle-zone { top: 0; }
 .spot-hit { color: var(--up); font-weight: 600; }
 .spot-lots-foot { margin: 0; padding: 10px 18px 14px; }
 .spot-lots-foot:empty { display: none; }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
@@ -151,6 +152,20 @@ async def lots(request: Request):
     rows = await asyncio.to_thread(_all, request)
     btc, _ = await request.app.state.spot_market.ticker()
     return open_buys(rows, btc)
+
+
+@router.get("/cycle", dependencies=authed)
+async def cycle_info(request: Request, at: int | None = Query(default=None, ge=0, le=4_102_444_800)):
+    """Position in the daily cycle now (or at `at`) and on each transaction's day. Info only."""
+    svc = request.app.state.cycle
+    if svc is None:
+        return {"ready": False}
+
+    def run():
+        now = int(time.time())
+        times = {r.id: r.executed_ts for r in _all(request)}
+        return svc.moments(now, now if at is None else min(at, now), times)
+    return await asyncio.to_thread(run)
 
 
 @router.put("/transactions/{tx_id}/target", dependencies=mutating)

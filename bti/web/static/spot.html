@@ -38,8 +38,10 @@
       </div>
     </div>
     <div class="spot-meta" id="meta"></div>
+    <div class="spot-meta spot-cycle" id="cycle-info"></div>
     <div class="chart-wrap">
       <div class="chart spot-chart" id="chart"></div>
+      <div class="chart-dots spot-zones" id="zones"></div>
       <div class="chart-dots" id="rings"></div>
       <div class="chart-tip" id="tip" hidden></div>
       <div class="chart-loader" id="chart-loader" aria-live="polite">
@@ -50,6 +52,7 @@
       <span><span class="leg-dot dot-entry"></span> Beli (BUY)</span>
       <span><span class="leg-dot dot-manage"></span> Jual (SELL)</span>
       <span><span class="spot-dash"></span> Harga rata-rata beli</span>
+      <span id="leg-zone" hidden><span class="cyc-sw zone"></span> Zona waspada siklus</span>
       <span id="leg-sim" hidden><span class="spot-dash sim"></span> Avg simulasi DCA</span>
       <span class="legend-wib">Klik cincin untuk menyematkan detail · waktu WIB · <span id="live-note"></span></span>
     </div>

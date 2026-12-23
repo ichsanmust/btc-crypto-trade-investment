@@ -241,6 +241,7 @@ function positionRings() {
   host.style.right = `${chart.priceScale("right").width()}px`;
   host.style.bottom = `${chart.timeScale().height()}px`;
   const w = host.clientWidth, h = host.clientHeight;
+  drawZones(w);
   for (const g of st.groups) {
     const x = chart.timeScale().timeToCoordinate(g.time + WIB);
     const y = st.series.priceToCoordinate(g.price);
@@ -357,6 +358,52 @@ async function loadTxs(showLoading) {
   }
 }
 
+// ---- position in the daily cycle (from the Cycle page data) ------------------------------------
+const cycleText = (c) => [
+  c.day == null ? "DCL belum terkonfirmasi" : `hari ke-${c.day} sejak DCL ${fmtDT(c.dcl_ts).slice(0, -6)}`,
+  c.zone.length ? `zona waspada (${c.zone.map((k) => (k === "hari ke-40" ? "lewat hari ke-40" : k)).join(", ")})` : "bukan zona waspada",
+  c.phase ? `fase ${c.phase}` : "fase belum diketahui"];
+
+async function loadCycle() {
+  try { st.cycle = await api("/api/spot/cycle"); } catch { return; }   // extra info: keep the page as it is
+  const c = st.cycle;
+  $("leg-zone").hidden = !c.ready;
+  if (!c.ready) { $("cycle-info").replaceChildren(); return; }
+  const [day, zone, phase] = cycleText(c);
+  $("cycle-info").replaceChildren(el("span", { class: "k", text: "Siklus BTC" }), el("span", { text: day }),
+    el("span", { class: c.zone.length ? "spot-warn" : "", text: zone }), el("span", { text: phase }));
+  renderTable();
+  schedule();
+}
+
+function dayCell(tx) {
+  const d = st.cycle && st.cycle.ready && tx.side === "BUY" ? st.cycle.tx[tx.id] : null;
+  return d ? el("span", { class: `spot-pair-sub ${d.zone ? "spot-warn" : ""}`, title: d.zone ? "Saat itu zona waspada: hari ke-40 atau lebih tanpa DCL baru" : "Hari sejak DCL yang berlaku saat itu",
+    text: `siklus hari ke-${d.day}` }) : null;
+}
+
+function drawZones(w) {
+  const host = $("zones"), cs = st.chart ? st.chart.candles : [];
+  host.style.right = $("rings").style.right;
+  host.style.bottom = $("rings").style.bottom;
+  host.replaceChildren();
+  if (!st.cycle || !st.cycle.ready || !cs.length) return;
+  const at = (ts) => {   // x of the candle holding ts, clamped to the loaded data
+    let lo = 0, hi = cs.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (cs[mid].time <= ts) lo = mid; else hi = mid - 1; }
+    return chart.timeScale().logicalToCoordinate(lo);
+  };
+  for (const z of st.cycle.zones) {
+    const end = z.end ?? Infinity;
+    if (end < cs[0].time || z.start > cs[cs.length - 1].time + (STEP[st.tf] || 86400)) continue;
+    const a = at(z.start), b = at(end);
+    if (a == null || b == null || b < 0 || a > w) continue;
+    const left = Math.max(0, a), right = Math.min(w, b);
+    if (right - left < 1) continue;
+    host.append(el("div", { class: `cycle-zone${z.kind === "jendela WCL" ? " wcl" : ""}${right - left < 8 ? " thin" : ""}`, style: `left:${left}px;width:${right - left}px` }));
+  }
+}
+
 // ---- open BUYs and sell targets -----------------------------------------------------------------
 async function loadLots() {
   try {
@@ -441,6 +488,7 @@ function openTarget(x, opener) {
 
 function reloadAll() {
   loadLots();
+  loadCycle();
   loadSummary();
   loadChart(true);
   loadTxs();
@@ -530,7 +578,7 @@ function renderTable() {
   const slice = rows.slice((st.page - 1) * st.per, st.page * st.per);
   const th = (t, r) => el("th", { class: r ? "r" : "", text: t });
   const body = slice.map((tx) => el("tr", {},
-    el("td", { class: "spot-when", "data-label": "Waktu" }, ...whenCell(tx.executed_ts)),
+    el("td", { class: "spot-when", "data-label": "Waktu" }, ...whenCell(tx.executed_ts), dayCell(tx)),
     el("td", { "data-label": "Jenis" }, sideBadge(tx.side), el("span", { class: "num spot-id", text: `#${tx.id}` })),
     el("td", { class: "r num", "data-label": "Harga", text: rp(tx.price_idr) }),
     el("td", { class: "r num", "data-label": "BTC", text: btc(tx.quantity) }),
@@ -674,6 +722,22 @@ function openForm(tx, opener) {
       pairList.replaceChildren(el("span", { class: "spot-pair-sub", text: `Gagal memuat daftar BUY: ${e.message || e}` }));
     }
   };
+  const cycleLine = el("p", { class: "hint spot-hint spot-cycle-line", "aria-live": "polite" });
+  let cycleReq = 0;
+  const syncCycle = async () => {
+    const id = ++cycleReq;
+    cycleLine.hidden = f.side.value !== "BUY";
+    const at = Date.parse(`${f.time.value}:00+07:00`) / 1000;
+    if (cycleLine.hidden || !(at > 0)) { cycleLine.textContent = ""; return; }
+    try {
+      const c = await api(`/api/spot/cycle?at=${at}`);
+      if (id !== cycleReq) return;   // a newer time was picked meanwhile
+      cycleLine.textContent = c.ready ? `Siklus saat itu: ${cycleText(c).join(" · ")}. Info saja.` : "";
+      cycleLine.classList.toggle("spot-warn", !!(c.ready && c.zone.length));
+    } catch { if (id === cycleReq) cycleLine.textContent = ""; }
+  };
+  f.side.addEventListener("change", syncCycle);
+  f.time.addEventListener("change", syncCycle);
   f.side.addEventListener("change", syncPairs);
   f.time.addEventListener("change", () => { if (buys) renderPairs(); });
   for (const i of [f.price, f.total, f.qty, f.fee]) i.addEventListener("input", pairNote);
@@ -692,6 +756,7 @@ function openForm(tx, opener) {
       field("f-total", "Nominal (Rp)", f.total),
       field("f-qty", "Jumlah BTC", f.qty)),
     hint,
+    cycleLine,
     pairBox,
     el("div", { class: "form-grid" },
       field("f-exchange", "Exchange", f.exchange),
@@ -731,6 +796,7 @@ function openForm(tx, opener) {
   });
   openModal(edit ? `Edit transaksi #${tx.id}` : "Catat transaksi", form, opener);
   syncPairs();
+  syncCycle();
 }
 
 function openDelete(tx, opener) {
@@ -840,6 +906,8 @@ loadSummary();
 loadChart(false);
 loadTxs();
 loadLots();
+loadCycle();
+setInterval(() => { if (!document.hidden && !modal) loadCycle(); }, 300000);   // changes once a day
 setInterval(() => {
   if (document.hidden || modal) return;
   loadSummary();

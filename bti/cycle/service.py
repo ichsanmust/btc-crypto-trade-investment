@@ -10,7 +10,9 @@ import time
 from dataclasses import asdict
 
 from bti.cycle.alerts import alert_events
-from bti.cycle.detect import cycle_state
+from bti.cycle.dayinfo import day_at
+from bti.cycle.detect import cycle_state, phase_at
+from bti.cycle.signals import replay_dcl
 from bti.cycle.source import STEP
 from bti.cycle.store import last_time, load, sync_interval
 from bti.settings_store import get_state, load_settings, set_state
@@ -37,6 +39,7 @@ class CycleService:
         self._task: asyncio.Task | None = None
         self._state: dict | None = None
         self._state_key: tuple | None = None
+        self._daily: tuple | None = None   # (daily candles, their DCL replay) behind _state
         self._live: dict[str, tuple[int, dict]] = {}
 
     async def start(self) -> None:
@@ -135,8 +138,22 @@ class CycleService:
             key = (last["1d"], now // 86400)
             if self._state is None or self._state_key != key:
                 daily = load(s, "1d", None, DAILY_ALL)
-                self._state, self._state_key = cycle_state(daily, now), key
+                self._state, self._daily = cycle_state(daily, now), (daily, replay_dcl(daily))
+                self._state_key = key
         return {**self._state, "data": {"filling": self.filling, "last": last, "error": self.error}}
+
+    def moments(self, now: int, at: int, times: dict) -> dict:
+        """Cycle position at `at`, and the day number of each {id: ts}, for the Spot page."""
+        st = self.state(now)
+        if not st["ready"]:
+            return {"ready": False}
+        daily, rep = self._daily
+        cur = day_at(daily, rep, at)
+        kinds = ["hari ke-40"] if cur and cur["zone"] else []
+        kinds += [z["kind"] for z in st["zones"] if z["kind"] == "jendela WCL" and z["start"] <= at <= z["end"]]
+        return {"ready": True, "at": at, "day": cur and cur["day"], "dcl_ts": cur and cur["dcl_ts"],
+                "phase": phase_at(at), "zone": kinds, "zones": st["zones"],
+                "tx": {k: day_at(daily, rep, ts) for k, ts in times.items()}}
 
     async def live(self, interval: str, now: int) -> dict:
         """Latest candles from Binance for the chart only (never stored, never used for detection)."""
