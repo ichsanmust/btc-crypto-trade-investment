@@ -38,6 +38,9 @@ def level_text(lv: dict, view: dict) -> str:
                       f"Harga {_rp(view['live_idr'])} · rencana beli {_rp(lv['amount_idr'])}", left, NOTE])
 
 
+MAX_PRICE_AGE = 120   # seconds; during an Indodax outage no alert is better than one on an old price
+
+
 class SpotAlerts:
     def __init__(self, sf, market, notifier, every: int = 30):
         self.sf, self.market, self.notifier, self.every = sf, market, notifier, every
@@ -64,7 +67,7 @@ class SpotAlerts:
         """Send what is due at the current price; returns how many messages went out."""
         if not await asyncio.to_thread(self._armed):
             return 0
-        live, _ = await self.market.ticker()
+        live, _ = await self.market.ticker(max_age=MAX_PRICE_AGE)
         if not live:
             return 0
         count = 0

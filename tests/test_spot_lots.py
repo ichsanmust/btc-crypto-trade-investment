@@ -39,6 +39,13 @@ def test_sold_out_buys_disappear_and_unpaired_sells_are_counted():
     assert [x["id"] for x in d["lots"]] == [2] and d["unpaired_sells"] == 1
 
 
+def test_a_sell_larger_than_its_pair_is_counted_as_not_fully_paired():
+    d = open_buys([A, B, sell(3, 0.025, 22_500_000, 1, id=3, pair="2")], None)      # 0.005 more than BUY 2
+    assert [x["id"] for x in d["lots"]] == [1] and d["unpaired_sells"] == 1
+    d = open_buys([A, B, sell(3, 0.0201, 18_000_000, 1, id=3, pair="2")], None)       # 0.5%: rounding dust
+    assert d["unpaired_sells"] == 0
+
+
 class Tg:
     def __init__(self, ok=True):
         self.ok, self.sent, self.hook = ok, [], None
@@ -54,7 +61,7 @@ class Market:
     def __init__(self, price):
         self.price = price
 
-    async def ticker(self):
+    async def ticker(self, max_age=None):
         return self.price, 16000.0
 
 

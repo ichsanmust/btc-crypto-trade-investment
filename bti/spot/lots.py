@@ -45,6 +45,9 @@ def open_buys(rows: Iterable[Tx], live_idr: float | None) -> dict:
                      "target_pnl_idr": t_pnl, "target_pnl_pct": t_pct,
                      "target_reached": bool(live and target and live >= target),
                      "target_hit_ts": getattr(tx, "target_hit_ts", None)})
-    sells = sum(_side(t) == "SELL" for t in rows)
+    # SELLs whose BTC is not taken from paired BUYs: `left` above is then too high. Up to 1% is rounding dust.
+    loose = sum(_side(t) == "SELL" and (t.id not in pairs.sells
+                                        or pairs.sells[t.id]["unmatched_qty"] > 0.01 * float(t.quantity))
+                for t in rows)
     return {"live_idr": live, "sell_fee_pct": round((1 - keep) * 100, 3), "lots": lots,
-            "unpaired_sells": sells - len(pairs.sells)}
+            "unpaired_sells": loose}

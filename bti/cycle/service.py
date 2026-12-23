@@ -114,14 +114,17 @@ class CycleService:
         first = sent is None
         known = set(sent or [])
         new = [(k, t, ts) for k, t, ts in events if k not in known]
-        count = 0
+        count, failed = 0, set()
         if not first and on:
             for k, text, ts in new:
                 if ts is not None and ts >= now - RECENT:
-                    await self.notifier.send(text)
+                    ok = await self.notifier.send(text)
+                    if ok is False and k.startswith("four_year:"):
+                        failed.add(k)   # only two chances per window: try again at the next check
+                        continue
                     count += 1
         if new or first:
-            keys = [k for k, _, _ in events]   # every event key derives from history: bounded, never trimmed
+            keys = [k for k, _, _ in events if k not in failed]   # every event key derives from history: bounded, never trimmed
 
             def save():
                 with self.sf() as s:

@@ -346,14 +346,17 @@ async function loadSummary() {
 
 async function loadTxs(showLoading) {
   if (showLoading || !st.txs.length) {
+    st.txsOk = false;
     $("table").replaceChildren(el("div", { class: "table-loading", role: "status" },
       el("span", { class: "spinner", "aria-hidden": "true" }), "Memuat riwayat…"));
     $("pager").replaceChildren();
   }
   try {
     st.txs = await api(`/api/spot/transactions${st.side ? `?side=${st.side}` : ""}`);
+    st.txsOk = true;
     renderTable();
   } catch (e) {
+    st.txsOk = false;
     $("table").replaceChildren(el("div", { class: "empty down", text: `Gagal memuat riwayat: ${e.message || e}` }));
   }
 }
@@ -372,13 +375,13 @@ async function loadCycle() {
   const [day, zone, phase] = cycleText(c);
   $("cycle-info").replaceChildren(el("span", { class: "k", text: "Siklus BTC" }), el("span", { text: day }),
     el("span", { class: c.zone.length ? "spot-warn" : "", text: zone }), el("span", { text: phase }));
-  renderTable();
+  if (st.txsOk) renderTable();   // keep the spinner or the error of the history
   schedule();
 }
 
 function dayCell(tx) {
   const d = st.cycle && st.cycle.ready && tx.side === "BUY" ? st.cycle.tx[tx.id] : null;
-  return d ? el("span", { class: `spot-pair-sub ${d.zone ? "spot-warn" : ""}`, title: d.zone ? "Saat itu zona waspada: hari ke-40 atau lebih tanpa DCL baru" : "Hari sejak DCL yang berlaku saat itu",
+  return d ? el("span", { class: `spot-pair-sub ${d.zone ? "spot-warn" : ""}`, title: d.zone ? "Saat itu zona waspada: sudah lewat hari ke-40 tanpa DCL baru" : "Hari sejak DCL yang berlaku saat itu",
     text: `siklus hari ke-${d.day}` }) : null;
 }
 
@@ -428,7 +431,7 @@ function renderLots() {
   $("lots-note").textContent = d.lots.length ? `${d.lots.length} BUY masih memegang BTC` : "";
   $("lots-foot").textContent = d.lots.length
     ? `Impas dan hasil sudah dikurangi fee beli dan fee jual ${fmtNum(d.sell_fee_pct, 2)}%. Alert target dinyalakan di Setting.`
-      + (d.unpaired_sells ? ` ${d.unpaired_sells} SELL belum dipasangkan, jadi sisa BTC di sini lebih besar dari yang sebenarnya.` : "")
+      + (d.unpaired_sells ? ` ${d.unpaired_sells} SELL belum dipasangkan penuh, jadi sisa BTC di sini lebih besar dari yang sebenarnya.` : "")
     : "";
   if (!d.lots.length) { $("lots").replaceChildren(el("div", { class: "empty", text: "Tidak ada BUY yang masih memegang BTC." })); return; }
   // keep keyboard focus on the same button across the 10 s refresh

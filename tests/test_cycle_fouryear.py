@@ -85,3 +85,23 @@ def test_api_add_and_remove(sf):  # noqa: F811
     assert c.get("/api/cycle/state").json()["four_year"][-1]["date"] == "2026-12-05"     # cached state follows
     assert c.delete(url + "/2022-11-21", headers=ORIGIN).status_code == 404               # built in
     assert len(c.delete(url + "/2026-12-05", headers=ORIGIN).json()["lows"]) == 3
+
+
+def test_failed_reminder_is_tried_again(sf):  # noqa: F811
+    end = _utc("2027-02-21")
+
+    class Flaky(FakeNotifier):
+        ok = False
+
+        async def send(self, text):
+            await super().send(text)
+            return self.ok
+    svc = CycleService(sf, client=None, notifier=Flaky())
+    svc.state = lambda now: {"ready": True, "windows": {"four_year": {"start": 0, "end": end}}}
+    with sf() as s:
+        save_settings(s, {"cycle_alert_telegram": True})
+        set_state(s, SENT_KEY, [])
+    check = lambda: asyncio.run(svc.check_alerts(end - 7 * D))  # noqa: E731
+    assert check() == 0 and check() == 0
+    svc.notifier.ok = True
+    assert check() == 1 and check() == 0 and len(svc.notifier.sent) == 3

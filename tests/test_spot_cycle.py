@@ -21,7 +21,8 @@ def test_day_uses_the_dcl_known_then():
     assert day_at(DAILY, rep, 15 * D + 5) is None                     # day 15 has not closed yet
     assert day_at(DAILY, rep, 16 * D) == {"day": 6, "dcl_ts": 10 * D, "zone": False}
     assert day_at(DAILY, rep, 49 * D + 100)["zone"] is False          # day 39
-    assert day_at(DAILY, rep, 50 * D)["zone"] is True                 # day 40
+    assert day_at(DAILY, rep, 50 * D + 9) == {"day": 40, "dcl_ts": 10 * D, "zone": False}   # day 40 still running
+    assert day_at(DAILY, rep, 51 * D)["zone"] is True                 # its candle has closed, as on the Cycle page
     assert day_at(DAILY, rep, 75 * D) == {"day": 65, "dcl_ts": 10 * D, "zone": True}   # the new low is not known
     assert day_at(DAILY, rep, 79 * D) == {"day": 9, "dcl_ts": 70 * D, "zone": False}
     assert day_at(DAILY, rep, 500) is None
