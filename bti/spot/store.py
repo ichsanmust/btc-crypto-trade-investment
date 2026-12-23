@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from bti.models import SpotTransaction
+from bti.models import SpotPlanLevel, SpotTransaction
 from bti.spot.calc import check_ledger, match_pairs, pair_ids
 from bti.spot.lots import open_buys
 
@@ -41,6 +41,15 @@ def _pair(side: str, ids: list[int] | None) -> str | None:
     if side.upper() != "SELL" or not ids:
         return None
     return ",".join(str(i) for i in dict.fromkeys(ids))
+
+
+def _level(s: Session, side: str, level_id: int | None) -> int | None:
+    """Plan level a BUY fills; 0 or a SELL means none."""
+    if side.upper() != "BUY" or not level_id:
+        return None
+    if s.get(SpotPlanLevel, level_id) is None:
+        raise TxError("Level rencana tidak ditemukan.")
+    return level_id
 
 
 def _check(rows: list) -> None:
@@ -91,13 +100,15 @@ def _amounts(side, price, qty, total, fee) -> tuple[Decimal, Decimal, Decimal]:
 
 def create(s: Session, *, side: str, executed_ts: int, price_idr, quantity=None, total_idr=None,
            fee_idr=0, exchange: str | None = None, notes: str | None = None,
-           pair_buy_ids: list[int] | None = None, now: int | None = None) -> SpotTransaction:
+           pair_buy_ids: list[int] | None = None, plan_level_id: int | None = None,
+           now: int | None = None) -> SpotTransaction:
     price, qty, total = _amounts(side, price_idr, quantity, total_idr, fee_idr)
     ts = int(time.time()) if now is None else now
     row = SpotTransaction(
         side=side.upper(), executed_ts=int(executed_ts), price_idr=price, quantity=qty, total_idr=total,
         fee_idr=_q(fee_idr or 0, P2), exchange=_exchange(exchange), notes=_notes(notes),
-        pair_buy_ids=_pair(side, pair_buy_ids), created_ts=ts, updated_ts=ts,
+        pair_buy_ids=_pair(side, pair_buy_ids), plan_level_id=_level(s, side, plan_level_id),
+        created_ts=ts, updated_ts=ts,
     )
     _check([*all_rows(s), row])  # row.id is still None here
     s.add(row)
@@ -108,7 +119,8 @@ def create(s: Session, *, side: str, executed_ts: int, price_idr, quantity=None,
 
 def update(s: Session, tx_id: int, *, side=None, executed_ts=None, price_idr=None, quantity=None,
            total_idr=None, fee_idr=None, exchange=None, notes=None,
-           pair_buy_ids: list[int] | None = None, now: int | None = None) -> SpotTransaction | None:
+           pair_buy_ids: list[int] | None = None, plan_level_id: int | None = None,
+           now: int | None = None) -> SpotTransaction | None:
     row = get(s, tx_id)
     if row is None:
         return None
@@ -134,10 +146,12 @@ def update(s: Session, tx_id: int, *, side=None, executed_ts=None, price_idr=Non
         new.exchange = _exchange(exchange)
     if notes is not None:
         new.notes = _notes(notes)
+    level = _level(s, new.side, row.plan_level_id if plan_level_id is None else plan_level_id)   # 0 clears it
     _check([new if r.id == tx_id else r for r in all_rows(s)])
     for k in ("side", "executed_ts", "price_idr", "quantity", "total_idr", "fee_idr", "exchange", "notes",
               "pair_buy_ids"):
         setattr(row, k, getattr(new, k))
+    row.plan_level_id = level
     if row.side != "BUY":
         row.target_idr = row.target_hit_ts = None
     row.updated_ts = int(time.time()) if now is None else now

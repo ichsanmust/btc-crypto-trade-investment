@@ -486,7 +486,96 @@ function openTarget(x, opener) {
   openModal(`Target jual BUY #${x.id}`, form, opener, { cls: "spot-modal-sm" });
 }
 
+// ---- DCA plan: funds and price levels -----------------------------------------------------------
+async function loadPlan() {
+  try {
+    st.plan = await api("/api/spot/plan");
+    renderPlan();
+  } catch (e) {
+    if (!st.plan) $("plan").replaceChildren(el("div", { class: "empty down", text: `Gagal memuat rencana: ${e.message || e}` }));
+  }
+}
+
+const wibDay = (ts) => fmtDT(ts).slice(0, -6);
+
+function renderPlan() {
+  const d = st.plan, p = d.plan, th = (t, r) => el("th", { class: r ? "r" : "", text: t });
+  $("plan-tiles").replaceChildren(
+    tile("Total dana", p ? rp(p.total_idr) : "—", p ? `mulai ${wibDay(p.start_ts)}` : "klik Atur dana untuk mengisi"),
+    tile("Sisa dana", rp(d.left_idr), p ? `terpakai ${rp(d.spent_idr)} · masuk dari jual ${rp(d.received_idr)}` : "dihitung setelah dana diisi", d.left_idr < 0 ? "down" : ""),
+    tile("Level belum terisi", rp(d.open_need_idr), d.short_idr > 0 ? `kurang ${rp(d.short_idr)} dari sisa dana` : p ? "cukup dari sisa dana" : "", d.short_idr > 0 ? "warn" : ""));
+  $("plan-foot").textContent = d.levels.length ? "Level terisi kalau dipilih di form BUY. Alert level dinyalakan di Setting. Info saja, bukan saran beli." : "";
+  if (!d.levels.length) { $("plan").replaceChildren(el("div", { class: "empty", text: "Belum ada level. Tambahkan harga dan nominal yang direncanakan." })); return; }
+  const status = (x) => x.buys.length ? [el("span", { class: "spot-hit", text: "terisi" }), el("span", { class: "spot-pair-sub", text: `${x.buys.map((i) => `#${i}`).join(", ")} · ${rp(x.filled_idr)}` })]
+    : [el("span", { class: x.reached ? "spot-warn" : "", text: x.reached ? "tersentuh, belum terisi" : "menunggu" }),
+      x.hit_ts ? el("span", { class: "spot-pair-sub", text: `alert terkirim ${fmtDT(x.hit_ts)}` }) : null];
+  $("plan").replaceChildren(el("table", { class: "table-blocks spot-table" },
+    el("thead", {}, el("tr", {}, th("Harga level"), th("Nominal", 1), th("Dari harga live", 1), th("Status", 1), th("Aksi", 1))),
+    el("tbody", {}, d.levels.map((x) => el("tr", {},
+      el("td", { class: "num", "data-label": "Harga level", text: rp(x.price_idr) }),
+      el("td", { class: "r num", "data-label": "Nominal", text: rp(x.amount_idr) }),
+      el("td", { class: "r num", "data-label": "Dari harga live", text: d.live_idr ? pct((x.price_idr / d.live_idr - 1) * 100) : "—" }),
+      el("td", { class: "r", "data-label": "Status" }, ...status(x)),
+      el("td", { class: "r spot-act" },
+        el("button", { type: "button", class: "pill", text: "Edit", "aria-label": `Edit level ${rp(x.price_idr)}`, onclick: (e) => openLevel(x, e.currentTarget) }),
+        el("button", { type: "button", class: "pill pill-danger", text: "Hapus", "aria-label": `Hapus level ${rp(x.price_idr)}`, onclick: (e) => openLevelDelete(x, e.currentTarget) })))))));
+}
+
+// One modal for the plan's small forms: `read` returns the request body, or a text to show as the error.
+function planForm(title, opener, fields, label, read, method, path) {
+  const err = el("p", { class: "error", role: "alert" });
+  const save = el("button", { type: "submit", class: label === "Ya, hapus" ? "btn danger" : "btn primary", text: label });
+  const form = el("form", { class: "sec-body spot-form", novalidate: true }, ...fields, err,
+    el("div", { class: "actions" }, save, el("button", { type: "button", class: "btn", text: "Batal", onclick: closeModal })));
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const body = read();
+    err.textContent = typeof body === "string" ? body : "";
+    if (err.textContent) return;
+    await busy(save, "Menyimpan…", async () => {
+      try {
+        st.plan = await api(`/api/spot/plan${path}`, { method, body });
+        closeModal();
+        renderPlan();
+      } catch (e) { err.textContent = e.message || String(e); }
+    });
+  });
+  openModal(title, form, opener, { cls: "spot-modal-sm" });
+}
+
+const moneyField = (id, label, v, dec, ph) => {
+  const input = el("input", { id, type: "text", inputmode: "decimal", autocomplete: "off", value: v == null ? "" : toField(v, dec), placeholder: ph });
+  bindMoney(input, dec);
+  return [input, el("div", { class: "field" }, el("label", { for: id, text: label }), input)];
+};
+
+function openFunds(opener) {
+  const p = st.plan && st.plan.plan;
+  const [total, tf] = moneyField("p-total", "Total dana (Rp)", p && p.total_idr, 2, "mis. 50,000,000");
+  const day = el("input", { id: "p-start", type: "date", value: wibInput(p ? p.start_ts : Math.floor(Date.now() / 1000)).slice(0, 10) });
+  planForm("Dana rencana DCA", opener, [tf, el("div", { class: "field" }, el("label", { for: "p-start", text: "Dihitung mulai (WIB)" }), day),
+    el("p", { class: "hint spot-hint", text: "Sisa dana = total dana, dikurangi BUY, ditambah hasil SELL sejak tanggal ini." })],
+  "Simpan", () => (!(num(total.value) > 0) ? "Isi total dana." : !day.value ? "Isi tanggal mulai." : { total_idr: num(total.value), start_date: day.value }), "PUT", "");
+}
+
+function openLevel(x, opener) {
+  const [price, pf] = moneyField("p-price", "Harga level (Rp per BTC)", x && x.price_idr, 4, "mis. 800,000,000");
+  const [amount, af] = moneyField("p-amount", "Nominal beli (Rp)", x && x.amount_idr, 2, "mis. 5,000,000");
+  planForm(x ? "Edit level" : "Tambah level", opener, [pf, af], "Simpan",
+    () => (num(price.value) > 0 && num(amount.value) > 0 ? { price_idr: num(price.value), amount_idr: num(amount.value) } : "Isi harga level dan nominal."),
+    x ? "PUT" : "POST", x ? `/levels/${x.id}` : "/levels");
+}
+
+function openLevelDelete(x, opener) {
+  planForm("Hapus level ini?", opener, [el("p", { text: `Level ${rp(x.price_idr)} dengan nominal ${rp(x.amount_idr)}. Transaksi BUY yang memilihnya tetap ada, tanpa level.` })],
+    "Ya, hapus", () => ({}), "DELETE", `/levels/${x.id}`);
+}
+
+$("plan-funds").addEventListener("click", (ev) => openFunds(ev.currentTarget));
+$("plan-add").addEventListener("click", (ev) => openLevel(null, ev.currentTarget));
+
 function reloadAll() {
+  loadPlan();
   loadLots();
   loadCycle();
   loadSummary();
@@ -722,6 +811,15 @@ function openForm(tx, opener) {
       pairList.replaceChildren(el("span", { class: "spot-pair-sub", text: `Gagal memuat daftar BUY: ${e.message || e}` }));
     }
   };
+  // BUY only: the plan level it fills. Optional, nothing is picked for the user.
+  const levels = (st.plan && st.plan.levels) || [];
+  f.level = el("select", { id: "f-level" }, el("option", { value: "0", text: "Tidak memakai level" }),
+    ...levels.map((x) => el("option", { value: x.id, text: `${rp(x.price_idr)} · ${rp(x.amount_idr)}${x.buys.length ? " · terisi" : ""}` })));
+  f.level.value = String((tx && tx.plan_level_id) || 0);
+  const levelBox = field("f-level", "Untuk level rencana mana? (opsional)", f.level);
+  const syncLevel = () => { levelBox.hidden = f.side.value !== "BUY" || !levels.length; };
+  f.side.addEventListener("change", syncLevel);
+  syncLevel();
   const cycleLine = el("p", { class: "hint spot-hint spot-cycle-line", "aria-live": "polite" });
   let cycleReq = 0;
   const syncCycle = async () => {
@@ -757,6 +855,7 @@ function openForm(tx, opener) {
       field("f-qty", "Jumlah BTC", f.qty)),
     hint,
     cycleLine,
+    levelBox,
     pairBox,
     el("div", { class: "form-grid" },
       field("f-exchange", "Exchange", f.exchange),
@@ -780,6 +879,7 @@ function openForm(tx, opener) {
       if (f.price.value === was.price) delete body.price_idr;
       if (f.fee.value === was.fee) delete body.fee_idr;
     }
+    if (f.side.value === "BUY" && levels.length && f.level.value) body.plan_level_id = Number(f.level.value);
     if (f.side.value === "SELL" && buys) body.pair_buy_ids = [...picked];
     if (last === "total") body.total_idr = num(f.total.value);
     if (last === "qty") body.quantity = num(f.qty.value);
@@ -906,6 +1006,7 @@ loadSummary();
 loadChart(false);
 loadTxs();
 loadLots();
+loadPlan();
 loadCycle();
 setInterval(() => { if (!document.hidden && !modal) loadCycle(); }, 300000);   // changes once a day
 setInterval(() => {
@@ -913,4 +1014,5 @@ setInterval(() => {
   loadSummary();
   loadChart(true);
   loadLots();
+  loadPlan();
 }, LIVE_MS);

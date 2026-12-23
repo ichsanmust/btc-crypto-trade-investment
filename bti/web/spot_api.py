@@ -6,7 +6,7 @@ import asyncio
 import csv
 import io
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -14,7 +14,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from bti.auth import check_origin, require_user
-from bti.spot import store
+from bti.spot import plan, store
 from bti.spot.lots import open_buys
 from bti.spot.calc import LedgerError, PairError, Pairs, match_pairs, ordered, pair_ids, summarize
 
@@ -23,6 +23,7 @@ authed = [Depends(require_user)]
 mutating = [Depends(require_user), Depends(check_origin)]
 WIB = timedelta(hours=7)
 NOT_FOUND = "Transaksi tidak ditemukan."
+NO_LEVEL = "Level rencana tidak ditemukan."
 
 
 # BUYs a SELL sells. On update: None keeps the current pair, [] clears it.
@@ -39,6 +40,7 @@ class TxCreate(BaseModel):
     exchange: str = Field(default="INDODAX", max_length=32)
     notes: str | None = Field(default=None, max_length=1000)
     pair_buy_ids: PairIds = None
+    plan_level_id: int | None = Field(default=None, ge=0, le=2_147_483_647)   # 0 clears it
 
 
 class TxUpdate(BaseModel):
@@ -51,12 +53,23 @@ class TxUpdate(BaseModel):
     exchange: str | None = Field(default=None, max_length=32)
     notes: str | None = Field(default=None, max_length=1000)
     pair_buy_ids: PairIds = None
+    plan_level_id: int | None = Field(default=None, ge=0, le=2_147_483_647)   # 0 clears it
 
 
 class TargetBody(BaseModel):
     """One of the two; neither clears the target."""
     target_idr: float | None = Field(default=None, gt=0, lt=1e15)
     target_pct: float | None = Field(default=None, gt=0, le=1000)
+
+
+class PlanBody(BaseModel):
+    total_idr: float = Field(gt=0, lt=1e15)
+    start_date: date   # WIB
+
+
+class LevelBody(BaseModel):
+    price_idr: float = Field(gt=0, lt=1e15)
+    amount_idr: float = Field(gt=0, lt=1e15)
 
 
 def _ts(dt: datetime) -> int:
@@ -71,6 +84,7 @@ def _out(r, pairs: Pairs) -> dict:
         "exchange": r.exchange, "notes": r.notes, "created_ts": r.created_ts, "updated_ts": r.updated_ts,
         "pair_buy_ids": pair_ids(r), "pair": pairs.sells.get(r.id), "pair_left": pairs.left.get(r.id),
         "target_idr": None if r.target_idr is None else float(r.target_idr), "target_hit_ts": r.target_hit_ts,
+        "plan_level_id": r.plan_level_id,
     }
 
 
@@ -104,7 +118,8 @@ async def create_transaction(request: Request, body: TxCreate):
             row = store.create(
                 s, side=body.side, executed_ts=_ts(body.executed_at), price_idr=body.price_idr,
                 quantity=body.quantity, total_idr=body.total_idr, fee_idr=body.fee_idr,
-                exchange=body.exchange, notes=body.notes, pair_buy_ids=body.pair_buy_ids)
+                exchange=body.exchange, notes=body.notes, pair_buy_ids=body.pair_buy_ids,
+                plan_level_id=body.plan_level_id)
             return _out(row, match_pairs(store.all_rows(s)))
     return await asyncio.to_thread(_guard, run)
 
@@ -117,7 +132,8 @@ async def update_transaction(request: Request, tx_id: int, body: TxUpdate):
                 s, tx_id, side=body.side, executed_ts=_ts(body.executed_at) if body.executed_at else None,
                 price_idr=body.price_idr, quantity=body.quantity, total_idr=body.total_idr,
                 fee_idr=body.fee_idr, exchange=body.exchange, notes=body.notes,
-                pair_buy_ids=body.pair_buy_ids)
+                pair_buy_ids=body.pair_buy_ids,
+                plan_level_id=body.plan_level_id)
             return None if row is None else _out(row, match_pairs(store.all_rows(s)))
     out = await asyncio.to_thread(_guard, run)
     if out is None:
@@ -152,6 +168,63 @@ async def lots(request: Request):
     rows = await asyncio.to_thread(_all, request)
     btc, _ = await request.app.state.spot_market.ticker()
     return open_buys(rows, btc)
+
+
+async def _plan(request: Request) -> dict:
+    def run():
+        with _db(request) as s:
+            return plan.load_plan(s), plan.levels(s), store.all_rows(s)
+    p, lv, rows = await asyncio.to_thread(run)
+    btc, _ = await request.app.state.spot_market.ticker()
+    return plan.plan_view(p, lv, rows, btc)
+
+
+@router.get("/plan", dependencies=authed)
+async def get_plan(request: Request):
+    return await _plan(request)
+
+
+@router.put("/plan", dependencies=mutating)
+async def put_plan(request: Request, body: PlanBody):
+    start = int(datetime(body.start_date.year, body.start_date.month, body.start_date.day,
+                         tzinfo=timezone(WIB)).timestamp())
+
+    def run():
+        with _db(request) as s:
+            plan.save_plan(s, body.total_idr, start)
+    await asyncio.to_thread(run)
+    return await _plan(request)
+
+
+@router.post("/plan/levels", status_code=201, dependencies=mutating)
+async def add_level(request: Request, body: LevelBody):
+    def run():
+        with _db(request) as s:
+            if len(plan.levels(s)) >= plan.MAX_LEVELS:
+                raise HTTPException(422, f"Paling banyak {plan.MAX_LEVELS} level.")
+            plan.save_level(s, body.price_idr, body.amount_idr)
+    await asyncio.to_thread(run)
+    return await _plan(request)
+
+
+@router.put("/plan/levels/{level_id}", dependencies=mutating)
+async def edit_level(request: Request, level_id: int, body: LevelBody):
+    def run():
+        with _db(request) as s:
+            return plan.save_level(s, body.price_idr, body.amount_idr, level_id)
+    if await asyncio.to_thread(run) is None:
+        raise HTTPException(404, NO_LEVEL)
+    return await _plan(request)
+
+
+@router.delete("/plan/levels/{level_id}", dependencies=mutating)
+async def remove_level(request: Request, level_id: int):
+    def run():
+        with _db(request) as s:
+            return plan.delete_level(s, level_id)
+    if not await asyncio.to_thread(run):
+        raise HTTPException(404, NO_LEVEL)
+    return await _plan(request)
 
 
 @router.get("/cycle", dependencies=authed)

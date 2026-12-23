@@ -65,5 +65,15 @@ class SpotTransaction(Base):
     pair_buy_ids: Mapped[str | None] = mapped_column(String(255), nullable=True)  # SELL only: "12,9" = BUY ids sold
     target_idr: Mapped[Decimal | None] = mapped_column(Numeric(24, 4), nullable=True)  # BUY only: sell target per BTC
     target_hit_ts: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # Telegram alert sent for this target
+    plan_level_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # BUY only: DCA plan level it fills
     created_ts: Mapped[int] = mapped_column(BigInteger)
     updated_ts: Mapped[int] = mapped_column(BigInteger)
+
+
+class SpotPlanLevel(Base):
+    """One price level of the DCA plan. The funds and the start date are in bot_state (spot_plan)."""
+    __tablename__ = "spot_plan_levels"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    price_idr: Mapped[Decimal] = mapped_column(Numeric(24, 4))
+    amount_idr: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    hit_ts: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # Telegram alert sent for this price

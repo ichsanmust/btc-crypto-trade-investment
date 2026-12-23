@@ -44,7 +44,7 @@ function renderSettings(s) {
       el("span", {}, "Alert Telegram halaman Cycle ", el("span", { class: "muted", text: "· sinyal long/short, keluar posisi, zona waspada (info saja)" }))),
     el("p", { class: "error", "data-error": "cycle_alert_telegram" }),
     el("label", { class: "check", for: spot.id }, spot,
-      el("span", {}, "Alert Telegram halaman Spot ", el("span", { class: "muted", text: "· target jual BUY tersentuh (info saja, dicek tiap 30 detik selama aplikasi hidup)" }))),
+      el("span", {}, "Alert Telegram halaman Spot ", el("span", { class: "muted", text: "· target jual BUY dan level rencana DCA tersentuh (info saja, dicek tiap 30 detik selama aplikasi hidup)" }))),
     el("p", { class: "error", "data-error": "spot_alert_telegram" }));
   $("settings-save").disabled = false;
 }
