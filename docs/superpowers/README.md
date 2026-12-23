@@ -54,6 +54,6 @@ Bug fix:
 
 | Tanggal | Bug | Catatan | Status | Commit |
 |---|---|---|---|---|
-| 2026-12-23 | Nominal dan jumlah BTC di Spot dicatat sebelum fee | [fixes/2026-12-23-spot-setelah-fee.md](fixes/2026-12-23-spot-setelah-fee.md) | Data aktif di lokal sejak 2026-12-23; kode menunggu restart aplikasi lokal; belum di VPS | `acac159` |
+| 2026-12-23 | Nominal dan jumlah BTC di Spot dicatat sebelum fee | [fixes/2026-12-23-spot-setelah-fee.md](fixes/2026-12-23-spot-setelah-fee.md) | Aktif di lokal sejak 2026-12-23; belum di VPS | `acac159` |
 | 2026-12-23 | R sinyal berjalan di halaman Cycle memakai close harian, bukan harga live | [fixes/2026-12-23-r-harga-live.md](fixes/2026-12-23-r-harga-live.md) | Aktif di lokal sejak 2026-12-23 | `64e9624` |
 | 2026-12-19 | Hardening keamanan hasil audit (header, batas login per IP, .gitignore, dependensi, systemd) | [fixes/2026-12-19-security-hardening.md](fixes/2026-12-19-security-hardening.md) | Aktif di lokal sejak 2026-12-19 | `ea5771b` |

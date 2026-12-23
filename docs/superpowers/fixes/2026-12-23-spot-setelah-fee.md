@@ -1,6 +1,6 @@
 # Nominal dan jumlah BTC di Spot dicatat sebelum fee
 
-Status: Data aktif di lokal sejak 2026-12-23; kode menunggu restart aplikasi lokal; belum di VPS (commit `acac159`)
+Status: Aktif di lokal sejak 2026-12-23; belum di VPS (commit `acac159`)
 
 ## Gejala dan bukti
 
@@ -35,6 +35,7 @@ BTC dipegang, avg buy, floating PNL, dan realized PNL berubah sedikit. Kode dan 
 - `.venv/bin/pytest`: 208 test lolos, termasuk contoh berbentuk struk Indodax.
 - Kedua SQL diuji dulu dalam transaksi yang dibatalkan: hanya kolom yang dituju berubah, dan menjalankan ulang tidak mengubah apa pun.
 - Setelah diterapkan di lokal: 19 transaksi sesuai aturan, saldo tidak pernah negatif, dan kedua transaksi pembanding cocok dengan struk.
+- Saldo BTC di aplikasi cocok dengan saldo Indodax pemilik repo (selisih di bawah 0.001%, dari pembulatan).
 - Form diuji di browser (server sementara, database terpisah).
 - Review terpisah (opus): menemukan bahwa file 0652 bisa memotong BUY yang dicatat dengan aturan baru; sekarang dibatasi ke transaksi yang dicatat sebelum 2026-12-23 07:00 WIB.
 
