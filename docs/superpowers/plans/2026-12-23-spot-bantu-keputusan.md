@@ -1,6 +1,6 @@
 # Spot Bantu Keputusan Implementation Plan
 
-Status: Sedang dikerjakan (2026-12-23)
+Status: Selesai 2026-12-23 (`6b38011..24d345a`), menunggu persetujuan merge
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
@@ -26,19 +26,19 @@ Status: Sedang dikerjakan (2026-12-23)
 ### Task 1: BUY terbuka dan alert target (branch `feat/spot-buy-terbuka`)
 Tingkat: sulit · Model: opus
 **Files:** `bti/spot/lots.py`, `bti/spot/alerts.py`, `bti/spot/store.py`, `bti/web/spot_api.py`, migrasi `0005`, `spot.js`, `settings.js`
-- [ ] Test hitungan, alert sekali, coba ulang, API; implementasi; commit
+- [x] Test hitungan, alert sekali, coba ulang, API; implementasi; commit
 
 ### Task 2: Info siklus di Spot (branch `feat/spot-info-siklus`)
 Tingkat: sulit · Model: opus
 **Files:** `bti/cycle/dayinfo.py`, `bti/cycle/service.py`, `bti/web/spot_api.py`, `spot.js`
-- [ ] Test hari siklus tanpa melihat masa depan; implementasi; commit
+- [x] Test hari siklus tanpa melihat masa depan; implementasi; commit
 
 ### Task 3: Rencana DCA (branch `feat/spot-rencana-dca`)
 Tingkat: sulit · Model: opus
 **Files:** `bti/spot/plan.py`, `bti/spot/alerts.py`, `bti/web/spot_api.py`, migrasi `0006`, `spot.js`
-- [ ] Test sisa dana, level terisi, alert level; implementasi; commit
+- [x] Test sisa dana, level terisi, alert level; implementasi; commit
 
 ### Task 4: 4-year low lewat Setting (branch `feat/cycle-input-4-year-low`)
 Tingkat: sulit · Model: opus
 **Files:** `bti/cycle/detect.py`, `bti/cycle/fouryear.py`, `bti/cycle/service.py`, `bti/cycle/alerts.py`, `bti/web/api.py`, `settings.js`, `cycle.js`
-- [ ] Test validasi, fase, pengingat; implementasi; commit
+- [x] Test validasi, fase, pengingat; implementasi; commit
