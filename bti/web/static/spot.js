@@ -94,10 +94,12 @@ function renderKpis() {
     tile("Modal aktif", rp(s.cost_basis_idr), `${btc(s.held_qty)} BTC dipegang`),
     tile("Nilai sekarang", rp(s.current_value_idr), s.usdt_idr ? `kurs 1 USDT = ${rp(s.usdt_idr)}` : "kurs USDT belum ada"),
     tile("Floating PNL", rpSigned(s.floating_pnl_idr), s.floating_pnl_pct == null ? "belum ada posisi" : pct(s.floating_pnl_pct), sign(s.floating_pnl_idr)),
-    tile("Realized PNL", rpSigned(s.realized_pnl_idr), `total fee ${rp(s.total_fee_idr)}`, sign(s.realized_pnl_idr)),
-    pairTile(s),
     tile("Total PNL", rpSigned(s.total_pnl_idr),
-      s.total_pnl_pct == null ? "belum ada pembelian" : `${pct(s.total_pnl_pct)} dari total pembelian ${rp(s.invested_idr)}`, sign(s.total_pnl_idr)));
+      s.total_pnl_pct == null ? "belum ada pembelian" : `${pct(s.total_pnl_pct)} dari total pembelian ${rp(s.invested_idr)}`, sign(s.total_pnl_idr)),
+    tile("Total buy", rp(s.invested_idr), `${s.buy_count} transaksi · termasuk fee`),
+    tile("Total sell", rp(s.total_sold_idr), `${s.sell_count} transaksi · setelah fee`),
+    tile("Realized PNL", rpSigned(s.realized_pnl_idr), `total fee ${rp(s.total_fee_idr)}`, sign(s.realized_pnl_idr)),
+    pairTile(s));
 }
 
 function renderMeta() {
