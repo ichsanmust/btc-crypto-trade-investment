@@ -62,5 +62,6 @@ class SpotTransaction(Base):
     fee_idr: Mapped[Decimal] = mapped_column(Numeric(20, 2), default=Decimal("0"))
     exchange: Mapped[str] = mapped_column(String(32), default="INDODAX")
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pair_buy_ids: Mapped[str | None] = mapped_column(String(255), nullable=True)  # SELL only: "12,9" = BUY ids sold
     created_ts: Mapped[int] = mapped_column(BigInteger)
     updated_ts: Mapped[int] = mapped_column(BigInteger)

@@ -219,7 +219,7 @@ def test_csv_export(c):
     text = r.content.decode("utf-8")
     assert text.startswith("\ufeff")
     lines = text.lstrip("\ufeff").strip().splitlines()
-    assert lines[0] == "id,executed_at_wib,side,price_idr,quantity,total_idr,fee_idr,net_idr,exchange,notes"
+    assert lines[0] == "id,executed_at_wib,side,price_idr,quantity,total_idr,fee_idr,net_idr,exchange,notes,pair_buy_ids,pair_profit_idr"
     assert len(lines) == 4
     sell = lines[1].split(",")  # newest first
     assert sell[1] == "2026-01-03 07:00:00" and sell[2] == "SELL"
@@ -233,3 +233,57 @@ def test_spot_page_needs_login(client):
     assert r.status_code == 303 and r.headers["location"] == "/login"
     login(client)
     assert client.get("/spot").status_code == 200
+
+
+# ---- SELL paired with chosen BUYs ----------------------------------------------------------------
+def put(c, tx, **kw):
+    return c.put(f"/api/spot/transactions/{tx['id']}", json=kw, headers=ORIGIN)
+
+
+def test_pair_is_optional_and_set_or_cleared_by_edit(c):
+    a, b, s = ledger(c)
+    assert s["pair"] is None and s["pair_buy_ids"] == []
+    assert c.get("/api/spot/summary").json()["pair_profit_idr"] is None
+    r = put(c, s, pair_buy_ids=[a["id"], a["id"]]).json()
+    assert r["pair_buy_ids"] == [a["id"]] and r["pair"]["profit_idr"] == 9_980_000
+    d = c.get("/api/spot/summary").json()
+    assert d["pair_profit_idr"] == 9_980_000 and d["pair_count"] == d["pair_win_count"] == 1
+    assert d["realized_pnl_idr"] == 4_980_000 and d["total_pnl_idr"] == 7_980_000   # unchanged by the pair
+    assert put(c, s, notes="x").json()["pair_buy_ids"] == [a["id"]]                  # not sent: kept
+    assert c.get("/api/spot/transactions?side=SELL").json()[0]["pair"]["profit_idr"] == 9_980_000
+    left = {t["id"]: t["pair_left"] for t in c.get("/api/spot/transactions?side=BUY").json()}
+    assert left == {a["id"]: 0, b["id"]: 0.01}
+    assert c.get("/api/spot/chart").json()["transactions"][2]["pair"]["profit_idr"] == 9_980_000
+    csv_sell = c.get("/api/spot/transactions/export.csv").text.strip().splitlines()[1]
+    assert csv_sell.endswith(f",x,{a['id']},9980000.00")
+    assert put(c, s, pair_buy_ids=[]).json()["pair"] is None
+
+
+def test_pair_on_create_and_dropped_when_sell_becomes_buy(c):
+    a = post(c, quantity=0.01).json()
+    s = post(c, side="SELL", executed_at="2026-01-02T00:00:00Z", quantity=0.005, pair_buy_ids=[a["id"]]).json()
+    assert s["pair"]["buys"] == [{"id": a["id"], "quantity": 0.005}]
+    assert put(c, s, side="BUY").json()["pair_buy_ids"] == []
+    assert post(c, quantity=0.01, pair_buy_ids=[a["id"]]).json()["pair_buy_ids"] == []
+
+
+def test_paired_buy_is_protected(c):
+    a, b, s = ledger(c)
+    put(c, s, pair_buy_ids=[b["id"]])
+    r = c.delete(f"/api/spot/transactions/{b['id']}", headers=ORIGIN)
+    assert r.status_code == 422 and f"SELL #{s['id']}" in r.json()["detail"]
+    r = put(c, b, executed_at="2026-01-04T00:00:00Z")
+    assert r.status_code == 422 and "setelah penjualan" in r.json()["detail"]
+    assert put(c, s, pair_buy_ids=[]).status_code == 200
+    assert c.delete(f"/api/spot/transactions/{b['id']}", headers=ORIGIN).status_code == 200
+
+
+def test_bad_pairs_rejected(c):
+    a, b, s = ledger(c)
+    put(c, s, pair_buy_ids=[b["id"]])
+    for ids in ([999], [s["id"]], [0], list(range(1, 30))):
+        assert put(c, s, pair_buy_ids=ids).status_code == 422, ids
+    # a SELL inserted before the paired one may not use up its BUY
+    r = post(c, side="SELL", executed_at="2026-01-02T12:00:00Z", quantity=0.01, pair_buy_ids=[b["id"]])
+    assert r.status_code == 422 and "habis" in r.json()["detail"]
+    assert len(c.get("/api/spot/transactions").json()) == 3
