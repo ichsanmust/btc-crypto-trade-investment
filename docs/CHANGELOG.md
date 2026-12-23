@@ -28,7 +28,7 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-23
 
 ### Fitur
-- `f792e56..b6b166a` Halaman Spot: SELL bisa dipasangkan (opsional) dengan BUY yang dijual lewat form, dan profit terhadap BUY itu tampil di kartu baru **Realized PNL jual beli pendek**, kolom "Profit pasangan" di riwayat, penanda SELL di chart, dan Export CSV. Riwayat sekarang menampilkan ID transaksi. SELL tanpa pasangan tidak dihitung; Realized PNL, avg buy, dan Total PNL tidak berubah. Kolom baru `pair_buy_ids` (migrasi `0004`). Detail: [spec](superpowers/specs/2026-12-23-spot-pasangan-jual.md). Deploy: belum
+- `f792e56..b6b166a` Halaman Spot: SELL bisa dipasangkan (opsional) dengan BUY yang dijual lewat form, dan profit terhadap BUY itu tampil di kartu baru **Realized PNL jual beli pendek**, kolom "Profit pasangan" di riwayat, penanda SELL di chart, dan Export CSV. Riwayat sekarang menampilkan ID transaksi. SELL tanpa pasangan tidak dihitung; Realized PNL, avg buy, dan Total PNL tidak berubah. Kolom baru `pair_buy_ids` (migrasi `0004`). Detail: [spec](superpowers/specs/2026-12-23-spot-pasangan-jual.md). Deploy: lokal sejak 2026-12-23
 - `6049445` Label LONG/SHORT di chart Cycle diganti bulatan di titik entry seperti di halaman Spot (hijau = untung, merah = rugi, biru = masih berjalan), supaya candle tidak tertutup. Keterangan muncul saat hover dan tetap terbuka saat diklik; tanggal keluar hari ke-40 pindah dari chart ke keterangan itu. Perhitungan sinyal tidak berubah. Deploy: lokal sejak 2026-12-23
 
 ### Perbaikan bug
