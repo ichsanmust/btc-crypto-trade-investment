@@ -1279,7 +1279,8 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.74); }
 /* ---- Spot ---- */
 .spot .section + .section { margin-top: 16px; }
 .spot-body { padding: 0 18px 16px; }
-.spot-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.spot-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 959px) { .spot-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .spot-kpis .cyc-tile-main, .spot-dca-out .cyc-tile-main { overflow-wrap: anywhere; }
 .spot-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 4px 18px 12px; }
 .spot-group { display: flex; flex-wrap: wrap; gap: 6px; }

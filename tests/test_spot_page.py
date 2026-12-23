@@ -48,3 +48,8 @@ def test_spot_js_shows_and_sends_the_pair():
     js = (STATIC / "spot.js").read_text()
     assert "Realized PNL jual beli pendek" in js and "Menjual BUY yang mana? (opsional)" in js
     assert 'if (f.side.value === "SELL" && buys) body.pair_buy_ids = [...picked];' in js
+
+
+def test_spot_js_shows_total_buy_and_sell():
+    js = (STATIC / "spot.js").read_text()
+    assert 'tile("Total buy", rp(s.invested_idr)' in js and 'tile("Total sell", rp(s.total_sold_idr)' in js
