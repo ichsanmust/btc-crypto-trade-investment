@@ -36,6 +36,9 @@ git log --oneline -- bot/cycle/detect.py
 - `acac159` Transaksi Spot dicatat setelah fee, sesuai struk Indodax: jumlah BTC di BUY adalah yang diterima, dan nominal SELL adalah rupiah yang diterima. Rumus PNL, form, Export CSV, dan impor scanner ikut disesuaikan, dan data lama dikoreksi lewat dua file di `database/update/`. Detail: [fixes/2026-12-23-spot-setelah-fee.md](superpowers/fixes/2026-12-23-spot-setelah-fee.md). Deploy: lokal sejak 2026-12-23
 - `64e9624` Angka R sinyal berjalan di halaman Cycle (keterangan bulatan dan kotak "Sinyal") mengikuti harga live tiap 10 detik; sebelumnya memakai close harian terakhir walau ditulis "sekarang". Sinyal, statistik, dan alert Telegram tidak berubah. Detail: [fixes/2026-12-23-r-harga-live.md](superpowers/fixes/2026-12-23-r-harga-live.md). Deploy: lokal sejak 2026-12-23
 
+### Dokumen
+- [`USULAN.md`](USULAN.md): daftar usulan fitur yang belum dikerjakan, dan hasil backtest dua ide (short di bull saat zona waspada, long di jendela WCL).
+
 ## 2026-12-22
 
 ### Fitur
