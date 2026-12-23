@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from bti.auth import check_origin, require_user
 from bti.spot import store
+from bti.spot.lots import open_buys
 from bti.spot.calc import LedgerError, PairError, Pairs, match_pairs, ordered, pair_ids, summarize
 
 router = APIRouter(prefix="/api/spot")
@@ -51,6 +52,12 @@ class TxUpdate(BaseModel):
     pair_buy_ids: PairIds = None
 
 
+class TargetBody(BaseModel):
+    """One of the two; neither clears the target."""
+    target_idr: float | None = Field(default=None, gt=0, lt=1e15)
+    target_pct: float | None = Field(default=None, gt=0, le=1000)
+
+
 def _ts(dt: datetime) -> int:
     return int((dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).timestamp())
 
@@ -62,6 +69,7 @@ def _out(r, pairs: Pairs) -> dict:
         "quantity": float(r.quantity), "total_idr": float(r.total_idr), "fee_idr": float(r.fee_idr or 0),
         "exchange": r.exchange, "notes": r.notes, "created_ts": r.created_ts, "updated_ts": r.updated_ts,
         "pair_buy_ids": pair_ids(r), "pair": pairs.sells.get(r.id), "pair_left": pairs.left.get(r.id),
+        "target_idr": None if r.target_idr is None else float(r.target_idr), "target_hit_ts": r.target_hit_ts,
     }
 
 
@@ -136,6 +144,25 @@ async def summary(request: Request):
     rows = await asyncio.to_thread(_all, request)
     btc, usdt = await request.app.state.spot_market.ticker()
     return summarize(rows, btc, usdt).as_dict()
+
+
+@router.get("/lots", dependencies=authed)
+async def lots(request: Request):
+    rows = await asyncio.to_thread(_all, request)
+    btc, _ = await request.app.state.spot_market.ticker()
+    return open_buys(rows, btc)
+
+
+@router.put("/transactions/{tx_id}/target", dependencies=mutating)
+async def set_target(request: Request, tx_id: int, body: TargetBody):
+    def run():
+        with _db(request) as s:
+            row = store.set_target(s, tx_id, body.target_idr, body.target_pct)
+            return None if row is None else _out(row, match_pairs(store.all_rows(s)))
+    out = await asyncio.to_thread(_guard, run)
+    if out is None:
+        raise HTTPException(404, NOT_FOUND)
+    return out
 
 
 @router.get("/chart", dependencies=authed)

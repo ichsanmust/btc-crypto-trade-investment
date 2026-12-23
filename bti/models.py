@@ -63,5 +63,7 @@ class SpotTransaction(Base):
     exchange: Mapped[str] = mapped_column(String(32), default="INDODAX")
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     pair_buy_ids: Mapped[str | None] = mapped_column(String(255), nullable=True)  # SELL only: "12,9" = BUY ids sold
+    target_idr: Mapped[Decimal | None] = mapped_column(Numeric(24, 4), nullable=True)  # BUY only: sell target per BTC
+    target_hit_ts: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # Telegram alert sent for this target
     created_ts: Mapped[int] = mapped_column(BigInteger)
     updated_ts: Mapped[int] = mapped_column(BigInteger)

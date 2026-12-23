@@ -12,10 +12,11 @@ class AppSettings:
     telegram_bot_token: str = ""          # secret: never returned by the API, only whether it is set
     telegram_chat_id: str = ""
     cycle_alert_telegram: bool = False    # Telegram alerts of the Cycle page signals (info only)
+    spot_alert_telegram: bool = False     # Telegram alerts of the Spot page: sell targets, DCA levels
 
 
 SECRET_FIELDS = {"telegram_bot_token"}
-_BOOL_FIELDS = {"cycle_alert_telegram"}
+_BOOL_FIELDS = {"cycle_alert_telegram", "spot_alert_telegram"}
 _TOKEN_RE = re.compile(r"^\d{5,15}:[A-Za-z0-9_-]{20,64}$")
 _CHAT_RE = re.compile(r"^(-?\d{1,20}|@[A-Za-z0-9_]{5,64})$")
 

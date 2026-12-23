@@ -13,6 +13,8 @@ from bti.events import EventHub
 from bti.models import User
 from bti.notifier import Notifier, settings_creds
 from bti.price import PriceFeed
+from bti.spot.alerts import SpotAlerts
+from bti.spot.indodax import Indodax
 from bti.web.app import create_app
 
 log = logging.getLogger("bti")
@@ -34,8 +36,11 @@ def build_app(env: Env) -> FastAPI:
             log.warning(msg)
     hub = EventHub()
     price = PriceFeed(hub)
-    cycle = CycleService(sf, BinanceKlines(), notifier=Notifier(settings_creds(sf)))
-    return create_app(sf, hub, env, price=price, cycle=cycle)
+    notifier = Notifier(settings_creds(sf))
+    cycle = CycleService(sf, BinanceKlines(), notifier=notifier)
+    market = Indodax()   # shared: the page and the alerts use one cached ticker
+    return create_app(sf, hub, env, price=price, cycle=cycle, spot_market=market,
+                      spot_alerts=SpotAlerts(sf, market, notifier))
 
 
 def main() -> None:

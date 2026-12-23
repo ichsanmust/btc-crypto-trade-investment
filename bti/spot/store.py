@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from bti.models import SpotTransaction
 from bti.spot.calc import check_ledger, match_pairs, pair_ids
+from bti.spot.lots import open_buys
 
 NEED_AMOUNT = "Isi salah satu: nominal Rp atau jumlah BTC."
 NEED_POSITIVE = "Jumlah BTC dan nominal Rp (setelah dikurangi fee) harus lebih dari 0."
@@ -137,7 +138,29 @@ def update(s: Session, tx_id: int, *, side=None, executed_ts=None, price_idr=Non
     for k in ("side", "executed_ts", "price_idr", "quantity", "total_idr", "fee_idr", "exchange", "notes",
               "pair_buy_ids"):
         setattr(row, k, getattr(new, k))
+    if row.side != "BUY":
+        row.target_idr = row.target_hit_ts = None
     row.updated_ts = int(time.time()) if now is None else now
+    s.commit()
+    s.refresh(row)
+    return row
+
+
+def set_target(s: Session, tx_id: int, target_idr=None, pct: float | None = None) -> SpotTransaction | None:
+    """Sell target of an open BUY: a price, or `pct` net profit turned into a price. Both None clears it.
+    Setting a target always arms its alert again."""
+    row = get(s, tx_id)
+    if row is None:
+        return None
+    if row.side != "BUY":
+        raise TxError("Target hanya untuk transaksi BUY.")
+    if pct is not None:
+        lot = next((x for x in open_buys(all_rows(s), None)["lots"] if x["id"] == tx_id), None)
+        if lot is None:
+            raise TxError(f"BTC dari BUY #{tx_id} sudah habis terjual.")
+        target_idr = lot["breakeven_idr"] * (1 + pct / 100)
+    row.target_idr = None if target_idr is None else _q(target_idr, P4)
+    row.target_hit_ts = None
     s.commit()
     s.refresh(row)
     return row
