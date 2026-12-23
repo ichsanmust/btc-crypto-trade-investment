@@ -287,3 +287,12 @@ def test_bad_pairs_rejected(c):
     r = post(c, side="SELL", executed_at="2026-01-02T12:00:00Z", quantity=0.01, pair_buy_ids=[b["id"]])
     assert r.status_code == 422 and "habis" in r.json()["detail"]
     assert len(c.get("/api/spot/transactions").json()) == 3
+
+
+def test_adding_only_a_pair_keeps_the_nominal(c):
+    a = post(c, quantity=0.01).json()
+    s = post(c, side="SELL", executed_at="2026-01-02T00:00:00Z", price_idr=1_234_567_891, total_idr=5_000_000,
+             fee_idr=1_000).json()
+    before = c.get("/api/spot/summary").json()["realized_pnl_idr"]
+    assert put(c, s, pair_buy_ids=[a["id"]], notes="", exchange="INDODAX").json()["total_idr"] == 5_000_000
+    assert c.get("/api/spot/summary").json()["realized_pnl_idr"] == before

@@ -546,6 +546,8 @@ function openForm(tx, opener) {
   bindMoney(f.fee, 2, preview);
   f.side.addEventListener("change", preview);
 
+  const was = { side: f.side.value, time: f.time.value, price: f.price.value, fee: f.fee.value };
+
   // SELL only: which BUYs are being sold. Optional; nothing is picked for the user.
   const picked = new Set(tx && tx.pair_buy_ids ? tx.pair_buy_ids : []);
   const own = new Map(tx && tx.pair ? tx.pair.buys.map((b) => [b.id, b.quantity]) : []);
@@ -562,8 +564,10 @@ function openForm(tx, opener) {
       + (qty - sum >= SAT ? ` Jumlah jual lebih banyak ${btc(qty - sum)} BTC; kelebihannya tidak dihitung.` : "");
   };
   const renderPairs = () => {
-    const at = f.time.value ? Date.parse(`${f.time.value}:59+07:00`) / 1000 : Infinity;
-    const rows = buys.filter((b) => picked.has(b.id) || (b.executed_ts <= at && free(b) >= SAT));
+    // same order as the API: time, then id (a new SELL comes last)
+    const at = edit && f.time.value === was.time ? tx.executed_ts : f.time.value ? Date.parse(`${f.time.value}:00+07:00`) / 1000 : Infinity;
+    const before = (b) => b.executed_ts < at || (b.executed_ts === at && (!edit || b.id < tx.id));
+    const rows = buys.filter((b) => !(edit && b.id === tx.id) && (picked.has(b.id) || (before(b) && free(b) >= SAT)));
     pairList.replaceChildren(...(rows.length ? rows.map((b) => {
       const box = el("input", { type: "checkbox", checked: picked.has(b.id) });
       box.addEventListener("change", () => { if (box.checked) picked.add(b.id); else picked.delete(b.id); pairNote(); });
@@ -619,7 +623,14 @@ function openForm(tx, opener) {
     if (!edit && !last) { err.textContent = "Isi salah satu: nominal Rp atau jumlah BTC."; return; }
     const body = { side: f.side.value, executed_at: `${f.time.value}:00+07:00`, price_idr: price, fee_idr: num(f.fee.value),
       exchange: f.exchange.value.trim() || "INDODAX", notes: f.notes.value.trim() };
-    if (body.side === "SELL" && buys) body.pair_buy_ids = [...picked];
+    if (edit) {
+      // send only what changed: resending price or fee makes the API recompute the nominal, time would lose its seconds
+      if (f.side.value === was.side) delete body.side;
+      if (f.time.value === was.time) delete body.executed_at;
+      if (f.price.value === was.price) delete body.price_idr;
+      if (f.fee.value === was.fee) delete body.fee_idr;
+    }
+    if (f.side.value === "SELL" && buys) body.pair_buy_ids = [...picked];
     if (last === "total") body.total_idr = num(f.total.value);
     if (last === "qty") body.quantity = num(f.qty.value);
     if (last && !(body.total_idr > 0 || body.quantity > 0)) { err.textContent = "Nominal atau jumlah BTC harus lebih dari 0."; return; }
