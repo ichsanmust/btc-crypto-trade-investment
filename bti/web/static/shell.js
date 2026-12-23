@@ -154,6 +154,13 @@ async function logout(ev) {
 }
 
 /** Renders the nav into <header id="nav"> and loads the topbar price once. */
+// A click anywhere in a date field opens the calendar, not only the small icon. Typing still works.
+document.addEventListener("click", (ev) => {
+  const f = ev.target;
+  if (!(f instanceof HTMLInputElement) || !/^(date|datetime-local)$/.test(f.type) || f.disabled || f.readOnly) return;
+  try { f.showPicker(); } catch { /* old browser: the icon still opens it */ }
+});
+
 export async function initShell() {
   const host = document.getElementById("nav");
   const here = location.pathname.replace(/\/+$/, "") || "/";

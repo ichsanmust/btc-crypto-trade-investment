@@ -434,11 +434,12 @@ select:focus, .filters input:focus {
   outline-offset: -1px;
   border-color: var(--accent);
 }
-input[type="date"]::-webkit-calendar-picker-indicator {
-  opacity: 0.65;
+input[type="date"], input[type="datetime-local"] { color-scheme: dark; cursor: pointer; }   /* light icon and calendar */
+input[type="date"]::-webkit-calendar-picker-indicator, input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  opacity: 0.8;
   cursor: pointer;
 }
-input[type="date"]::-webkit-calendar-picker-indicator:hover {
+input[type="date"]::-webkit-calendar-picker-indicator:hover, input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
 
@@ -1351,7 +1352,6 @@ body.modal-open { overflow: hidden; }
 .spot-modal { width: 100%; max-width: 560px; max-height: 100%; overflow-y: auto; background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); animation: msgIn 160ms var(--ease); }
 .spot-form, .spot-modal > .sec-body { padding: 4px 18px 18px; }
 .spot-form .field input, .spot-form .field select { width: 100%; }
-.spot-form input[type="datetime-local"] { color-scheme: dark; }
 .spot-form select { min-height: 40px; }
 .spot-hint { margin: -4px 0 14px; }
 .spot-live { align-self: flex-start; min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font-size: var(--fs-xs); }
