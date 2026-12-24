@@ -10,12 +10,12 @@ from bti.models import BotState, Setting
 @dataclass
 class AppSettings:
     telegram_bot_token: str = ""          # secret: never returned by the API, only whether it is set
-    telegram_chat_id: str = ""
+    telegram_chat_id: str = ""            # hidden the same way as the token
     cycle_alert_telegram: bool = False    # Telegram alerts of the Cycle page signals (info only)
     spot_alert_telegram: bool = False     # Telegram alerts of the Spot page: sell targets, DCA levels
 
 
-SECRET_FIELDS = {"telegram_bot_token"}
+SECRET_FIELDS = {"telegram_bot_token", "telegram_chat_id"}
 _BOOL_FIELDS = {"cycle_alert_telegram", "spot_alert_telegram"}
 _TOKEN_RE = re.compile(r"^\d{5,15}:[A-Za-z0-9_-]{20,64}$")
 _CHAT_RE = re.compile(r"^(-?\d{1,20}|@[A-Za-z0-9_]{5,64})$")
@@ -48,11 +48,12 @@ def load_settings(session: Session) -> AppSettings:
 
 
 def public_settings(s: AppSettings) -> dict:
-    """What the browser may see: secrets replaced by a set/unset flag and their last 4 characters."""
+    """What the browser may see: secrets replaced by a set/unset flag (the token also shows its last 4 characters)."""
     out = {f.name: getattr(s, f.name) for f in fields(AppSettings) if f.name not in SECRET_FIELDS}
     tok = s.telegram_bot_token
     out["telegram_bot_token_set"] = bool(tok)
     out["telegram_bot_token_hint"] = f"…{tok[-4:]}" if tok else ""
+    out["telegram_chat_id_set"] = bool(s.telegram_chat_id)
     return out
 
 
