@@ -30,6 +30,12 @@
         <span class="spinner" aria-hidden="true"></span><span id="loader-text">Memuat chart&hellip;</span>
       </div>
     </div>
+    <div class="pills cycle-mode" id="layer-mode" role="group" aria-label="Isi chart">
+      <span class="aside-lbl">Isi chart</span>
+      <button type="button" class="pill" data-mode="ringkas" title="DCL, sinyal long dan short, zona waspada">Ringkas</button>
+      <button type="button" class="pill" data-mode="lengkap" title="Semua layer kecuali DCL 60 hari">Lengkap</button>
+      <button type="button" class="pill" data-mode="custom" title="Nyalakan dan matikan layer satu per satu">Atur sendiri</button>
+    </div>
     <div class="legend cycle-layers" id="layers">
       <span class="cyc-group"><span class="aside-lbl">Siklus</span>
       <button type="button" class="cyc-toggle" data-layer="dcl" title="Tanda DCL yang sudah terjadi (merah = gagal: close harian di bawah low DCL)"><span class="cyc-dot dcl"></span> DCL <span class="cyc-dot failed"></span></button>
@@ -43,11 +49,12 @@
       <button type="button" class="cyc-toggle" data-layer="long" title="Kotak sinyal long: saat DCL terkonfirmasi, stop low DCL, keluar close hari ke-40"><span class="cyc-sw long"></span> Sinyal long</button>
       <button type="button" class="cyc-toggle" data-layer="short" title="Kotak sinyal short, hanya di fase bear (bulan 36–51 sejak 4-year low): close harian di bawah low DCL, hari ke berapa pun; stop low DCL + 5%, keluar saat DCL berikutnya terkonfirmasi"><span class="cyc-sw short"></span> Sinyal short</button>
       <button type="button" class="cyc-toggle" data-layer="zone" title="Zona waspada: hari ke-40 siklus DCL sampai DCL berikutnya, dan jendela WCL yang sudah dimulai"><span class="cyc-sw zone"></span> Zona waspada</button></span>
-      <span class="legend-wib"><span class="cyc-dot ghost"></span> ≈ = perkiraan (tengah jendela) · waktu WIB · <span id="live-note"></span></span>
+      <span class="legend-wib"><span id="guess-note"><span class="cyc-dot ghost"></span> ≈ = perkiraan (tengah jendela) · </span>waktu WIB · <span id="live-note"></span></span>
     </div>
   </section>
   <section class="section" id="aturan">
-    <div class="section-head"><h3>Aturan</h3><span class="aside">dipakai halaman ini · info saja, aplikasi ini tidak membuka posisi</span></div>
+    <details class="cycle-guide">
+    <summary class="section-head"><h3>Panduan</h3><span class="aside">aturan siklus, sinyal, dan ukuran posisi</span></summary>
     <div class="sec-body cycle-rules">
       <details>
         <summary>4-year cycle dan fase bull/bear</summary>
@@ -72,7 +79,7 @@
       <details>
         <summary>DCL 60 hari (jadwal)</summary>
         <ul>
-          <li>Layer pembanding, awalnya mati (nyalakan lewat tombol di bawah chart): low harian terendah di hari ke-40 sampai ke-80 setelah DCL 60 hari sebelumnya. Di chart ditulis <b>DCL60</b>.</li>
+          <li>Layer pembanding, awalnya mati (nyalakan lewat Atur sendiri di bawah chart): low harian terendah di hari ke-40 sampai ke-80 setelah DCL 60 hari sebelumnya. Di chart ditulis <b>DCL60</b>.</li>
           <li><b>mid</b> = DCL 60 hari sebelumnya + 60 hari. Kotak perkiraan berikutnya = mid ± 6 hari.</li>
           <li><b>DCL60?</b> = belum final, masih bisa pindah ke low yang lebih rendah sampai candle hari ke-80 selesai.</li>
           <li>Tidak memakai konfirmasi SMA 10 dan tidak dipakai untuk sinyal, statistik, WCL, atau alert Telegram.</li>
@@ -108,8 +115,9 @@
           <li>Margin tetap besar dengan leverage tetap 10x (misalnya $1000 × 10x) menghabiskan akun di 69% titik mulai simulasi.</li>
         </ul>
       </details>
-      <p class="note">Hitungan contoh dan info saja, bukan saran investasi.</p>
+      <p class="note">Hitungan contoh dan info saja, bukan saran investasi. Aplikasi ini tidak membuka posisi.</p>
     </div>
+    </details>
   </section>
 </main>
 <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>

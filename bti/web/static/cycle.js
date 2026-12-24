@@ -17,14 +17,26 @@ const $ = (id) => document.getElementById(id);
 const LAYERS_KEY = "btcti.cycle.layers";
 const LIVE_MS = 10000;
 const LAYER_DEFAULT = { dcl: true, dcl60: false, wcl: true, wdcl: true, wwcl: true, y4: true, phase: true, long: true, short: true, zone: true };
-function loadLayers() {
-  try { return { ...LAYER_DEFAULT, ...JSON.parse(localStorage.getItem(LAYERS_KEY) || "{}") }; }
-  catch { return { ...LAYER_DEFAULT }; }
+const MODE_KEY = "btcti.cycle.layer-mode";
+const LAYER_MODES = {   // null = "Atur sendiri": the owner's own choice, kept under LAYERS_KEY
+  ringkas: { ...Object.fromEntries(Object.keys(LAYER_DEFAULT).map((k) => [k, false])), dcl: true, long: true, short: true, zone: true },
+  lengkap: LAYER_DEFAULT,
+  custom: null,
+};
+function customLayers() {
+  try { const v = JSON.parse(localStorage.getItem(LAYERS_KEY)); return v ? { ...LAYER_DEFAULT, ...v } : null; }
+  catch { return null; }
 }
+function loadMode() {   // a choice saved before the modes existed stays in force
+  const m = localStorage.getItem(MODE_KEY);
+  return m in LAYER_MODES ? m : customLayers() ? "custom" : "ringkas";
+}
+const layerMode = loadMode();
 const view = {
   tf: STEP[localStorage.getItem(TF_KEY)] ? localStorage.getItem(TF_KEY) : "1d",
   bars: [], live: [], price: null, loading: false, exhausted: false, token: 0, st: null, markerInfo: new Map(),
-  layers: loadLayers(),
+  mode: layerMode, layers: { ...(LAYER_MODES[layerMode] || customLayers() || LAYER_DEFAULT) },
+  calcOpen: null, calcFor: "",   // calculator: null = open only while a signal runs
 };
 
 // ---- helpers ------------------------------------------------------------------------
@@ -693,9 +705,14 @@ function openSignalBlock(st) {
         cell("Rugi kalau kena stop", `−${fmtNum(z.loss, 0)} USDT`, `${fmtNum(risk, 1)}% saldo`, "down")));
   });
   if (!blocks.length) blocks.push(el("div", { class: "cyc-pos-empty muted", text: "Tidak ada sinyal berjalan. Ukuran dihitung saat sinyal berikutnya muncul." }));
-  return el("div", { class: "cyc-signal" },
-    el("div", { class: "cyc-signal-title" }, el("span", { text: "Kalkulator posisi" }), el("span", { class: "muted", text: "isi saldo terbaru tiap ada sinyal baru · contoh, bukan saran" })),
-    ...blocks, sizingInputs());
+  const running = open.map((s) => `${s.side}${s.entry_ts}`).join();
+  if (running !== view.calcFor) { view.calcFor = running; view.calcOpen = null; }   // a new signal opens it again
+  const box = el("details", { class: "cyc-signal", open: view.calcOpen ?? open.length > 0 },
+    el("summary", { class: "cyc-signal-title" }, el("span", { text: "Kalkulator posisi" }),
+      el("span", { class: "muted", text: open.length ? "isi saldo terbaru tiap ada sinyal baru · contoh, bukan saran" : "terbuka otomatis saat ada sinyal" })),
+    el("div", { class: "cyc-signal-body" }, ...blocks, sizingInputs()));
+  box.firstChild.addEventListener("click", () => { view.calcOpen = !box.open; });
+  return box;
 }
 
 function tile(label, main, sub, cls = "") {
@@ -746,6 +763,12 @@ function renderCard() {
   const zone = activeZone(st.zones, Date.now() / 1000);
 
   const phase = n.phase;
+  const part = (text, cls = "") => el("span", { class: cls, text });
+  const lead = el("p", { class: "cyc-lead" },
+    el("b", {}, ...(open.length ? open.flatMap((s, i) => [i ? " dan " : "Sinyal ", part(s.side.toUpperCase(), s.side === "long" ? "up" : "down")]).concat(" berjalan.") : ["Tidak ada sinyal berjalan."])),
+    " ", phase ? part(`Fase ${phase}`, phase === "bear" ? "down" : "up") : part("Fase belum diketahui", "warn"),
+    `, hari ke-${n.dcl_day} sejak DCL`, n.failed ? part(" (DCL gagal)", "down") : null, ", ",
+    zone ? part(`zona waspada (${zone.kind})`, "warn") : "bukan zona waspada", ".");
   const tiles = el("div", { class: "cyc-tiles" },
     tile("Fase 4-year", phase ? phase : "belum diketahui", `bulan ke-${n.four_year_month} · 4-year low ${shortWin(st.windows.four_year)}`,
       phase === "bear" ? "down" : phase === "bull" ? "up" : "warn"),
@@ -801,20 +824,11 @@ function renderCard() {
       el("div", { class: "cyc-stat-cells" }, cell(String(x.n), "sinyal"), cell(`${x.win_pct}%`, "win"),
         cell(`${x.avg_r >= 0 ? "+" : "−"}${fmtNum(Math.abs(x.avg_r), 2)}R`, "rata-rata"), cell(x.pf == null ? "-" : fmtNum(x.pf, 2), "PF")));
   };
-  const tip = (lead, text) => el("li", {}, el("b", { text: lead }), " ", text);
-  const details = el("details", { class: "cyc-details" }, el("summary", { text: "Detail siklus, riwayat sinyal, cara baca" }),
+  const details = el("details", { class: "cyc-details" }, el("summary", { text: "Detail siklus dan riwayat sinyal" }),
     el("h4", { class: "cyc-dtitle", text: "Siklus sekarang" }), cycleCards,
     el("h4", { class: "cyc-dtitle", text: "Riwayat sinyal" }, el("span", { class: "muted", text: " · sejak 2017, fee 0.1%" })),
-    el("div", { class: "cyc-stats" }, statCard("long"), statCard("short")),
-    el("h4", { class: "cyc-dtitle", text: "Cara baca" }),
-    el("ul", { class: "cyc-tips" },
-      tip("Long:", "masuk saat DCL terkonfirmasi, stop di low DCL, keluar hari ke-40 atau saat zona waspada."),
-      tip("Short:", "hanya di fase bear, saat close harian pertama menembus low DCL; stop low DCL + 5%."),
-      tip("Menang sedikit, untung besar:", "sebagian besar long kena stop; untungnya datang dari beberapa tren besar."),
-      tip("Ukuran:", "posisi = saldo × risiko ÷ jarak stop; leverage maks menjaga likuidasi di luar stop (maks 10x)."),
-      tip("Jadwal tidak presisi:", "di data 2020–2025 hanya 9 dari 36 jarak DCL jatuh di 55–75 hari (median 54 hari)."),
-      tip("Aturan lengkap", "ada di bagian Aturan di bawah chart. Info saja, bukan saran investasi.")));
-  const rows = [remind, tiles, openSignalBlock(st), details].filter(Boolean);
+    el("div", { class: "cyc-stats" }, statCard("long"), statCard("short")));
+  const rows = [remind, lead, tiles, openSignalBlock(st), details].filter(Boolean);
   if (data.error) rows.push(el("div", { class: "note down", text: `Gagal mengambil data terbaru dari Binance (${data.error}); yang tampil data tersimpan terakhir.` }));
   const wasOpen = card.querySelector("details.cyc-details")?.open;
   card.replaceChildren(...rows);
@@ -841,8 +855,29 @@ function renderToggles() {
     const on = !!view.layers[b.dataset.layer];
     b.classList.toggle("off", !on);
     b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.disabled = view.mode !== "custom";   // in the presets the buttons are only the legend of what is drawn
+    b.hidden = b.disabled && !on;
   }
+  for (const g of document.querySelectorAll(".cycle-layers .cyc-group")) g.hidden = ![...g.querySelectorAll("[data-layer]")].some((b) => !b.hidden);
+  for (const b of $("layer-mode").querySelectorAll("button")) {
+    b.classList.toggle("on", b.dataset.mode === view.mode);
+    b.setAttribute("aria-pressed", String(b.dataset.mode === view.mode));
+  }
+  const l = view.layers;
+  $("guess-note").hidden = !(l.wdcl || l.wwcl || l.dcl60 || l.y4 || l.phase);
 }
+
+$("layer-mode").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-mode]");
+  if (!b || b.dataset.mode === view.mode) return;
+  view.mode = b.dataset.mode;
+  localStorage.setItem(MODE_KEY, view.mode);
+  // the first "Atur sendiri" starts from what is on the chart now
+  view.layers = { ...(LAYER_MODES[view.mode] || customLayers() || view.layers) };
+  renderToggles();
+  renderMarkers();
+  scheduleOverlay();
+});
 
 $("layers").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-layer]");
