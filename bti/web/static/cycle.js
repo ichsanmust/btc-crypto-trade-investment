@@ -1,6 +1,6 @@
 // Cycle (spec 2026-12-19-menu-cycle): spot Binance BTCUSDT chart W/D/4H/1H with DCL/WCL markers,
 // 4-year lows, and shaded windows for the next DCL/WCL/4-year low. Info only, not a trading signal.
-import { liveR } from "/static/cycle-math.js";
+import { activeZone, liveR } from "/static/cycle-math.js";
 import { api, connectWs, el, fmtNum, initShell, PALETTE } from "/static/shell.js";
 
 const C = PALETTE;
@@ -743,7 +743,7 @@ function renderCard() {
   const cand = st.wcl.length && !st.wcl[st.wcl.length - 1].confirmed ? st.wcl[st.wcl.length - 1] : null;
   const f = st.four_year[st.four_year.length - 1];
   const open = (st.signals || []).filter((s) => s.open);
-  const zone = (st.zones || []).find((z) => z.end == null || z.end >= view.bars[view.bars.length - 1]?.time);
+  const zone = activeZone(st.zones, Date.now() / 1000);
 
   const phase = n.phase;
   const tiles = el("div", { class: "cyc-tiles" },
