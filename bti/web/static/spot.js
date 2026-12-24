@@ -759,7 +759,7 @@ function openModal(title, content, opener, opts = {}) {
   closeModal();
   const box = el("div", { class: `spot-modal ${opts.cls || ""}`.trim(), role: "dialog", "aria-modal": "true", "aria-label": title },
     el("div", { class: "section-head" }, el("h3", { text: title }),
-      el("button", { type: "button", class: "pill", text: "Tutup", onclick: closeModal })),
+      el("button", { type: "button", class: "spot-close", "aria-label": "Tutup", title: "Tutup", onclick: closeModal })),
     content);
   const backdrop = el("div", { class: "spot-backdrop" }, box);
   backdrop.addEventListener("mousedown", (ev) => { if (ev.target === backdrop) closeModal(); });
