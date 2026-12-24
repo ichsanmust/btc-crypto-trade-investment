@@ -1,15 +1,17 @@
 # Usulan fitur
 
-Daftar ide yang belum dikerjakan, urut dari yang paling berguna. Saat mulai dikerjakan, buat spec di [`superpowers/specs/`](superpowers/specs/) dan pindahkan statusnya ke [`superpowers/README.md`](superpowers/README.md).
+Daftar ide yang belum dikerjakan. Saat mulai dikerjakan, buat spec di [`superpowers/specs/`](superpowers/specs/) dan pindahkan statusnya ke [`superpowers/README.md`](superpowers/README.md).
 
-Dicatat 2026-12-23:
-
-4. **Pisahkan investasi dan swing.** Tiap BUY diberi label, hasilnya dihitung terpisah.
-5. **Swing dibanding hold.** Apakah jual lalu beli lagi menambah jumlah BTC dibanding ditahan.
-
-Nomor 1, 2, 3, dan 6 sudah dikerjakan 2026-12-23: [spec](superpowers/specs/2026-12-23-spot-bantu-keputusan.md). Nomor lama dipertahankan.
+Saat ini tidak ada usulan yang menunggu. Dari daftar 2026-12-23, nomor 1, 2, 3, dan 6 sudah dikerjakan ([spec](superpowers/specs/2026-12-23-spot-bantu-keputusan.md)); nomor 4 dan 5 dilewati.
 
 Tanpa fitur baru: pasang app di VPS supaya alert Telegram (Cycle, target jual, dan level DCA) jalan 24 jam.
+
+## Dilewati
+
+Keputusan pemilik repo 2026-12-24: tidak akan diterapkan di aplikasi ini, jadi jangan diusulkan lagi.
+
+- **4. Pisahkan investasi dan swing.** Tiap BUY diberi label, hasilnya dihitung terpisah.
+- **5. Swing dibanding hold.** Apakah jual lalu beli lagi menambah jumlah BTC dibanding ditahan.
 
 ## Ide yang sudah diuji
 
