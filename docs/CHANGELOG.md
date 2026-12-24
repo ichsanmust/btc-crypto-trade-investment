@@ -28,7 +28,7 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-24
 
 ### Fitur
-- `a75e655` Halaman Spot lebih ringkas, tanpa mengubah hitungan: ringkasan menampilkan 4 angka utama dan sisanya di "Rincian"; BUY terbuka, Rencana DCA, dan Simulasi DCA menjadi tab, dengan tanda di tab kalau ada target atau level tersentuh atau dana kurang; tombol Catat transaksi pindah ke atas; timeframe 1m, 15m, 30m, dan 3D ada di "Lainnya"; Edit dan Hapus di riwayat ada di menu "⋯". Deploy: belum
+- `a75e655` Halaman Spot lebih ringkas, tanpa mengubah hitungan: ringkasan menampilkan 4 angka utama dan sisanya di "Rincian"; BUY terbuka, Rencana DCA, dan Simulasi DCA menjadi tab, dengan tanda di tab kalau ada target atau level tersentuh atau dana kurang; tombol Catat transaksi pindah ke atas; timeframe 1m, 15m, 30m, dan 3D ada di "Lainnya"; Edit dan Hapus di riwayat ada di menu "⋯". Deploy: lokal sejak 2026-12-24; VPS belum
 
 ### Dokumen
 - [`USULAN.md`](USULAN.md): hasil uji tiga ide SL long Cycle karena low DCL sering kena wick (buffer di bawah low, masuk lagi, tunggu pantulan). Tidak ada yang mengalahkan aturan sekarang, jadi stop tetap di low DCL.
