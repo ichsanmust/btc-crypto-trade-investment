@@ -20,6 +20,8 @@ Jalankan lagi tepat sebelum deploy pertama supaya isinya terbaru. Setelah VPS di
 
 ## Mencatat perubahan
 
+Wajib setelah aplikasi berjalan di VPS. Selama masih di lokal, file di `update/` tidak perlu dibuat: hasil perubahannya sudah ikut di backup penuh yang dipakai untuk pemasangan pertama. Perubahan struktur tetap butuh migrasi Alembic. File update sebelum VPS (23 Des 2026) sudah dihapus dan masih ada di riwayat git.
+
 **Struktur (tabel, kolom, indeks):** buat migrasi Alembic di `migrations/versions/` seperti biasa, lalu buat catatannya. SQL-nya diambil dari migrasi itu:
 
 ```bash
