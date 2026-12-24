@@ -25,6 +25,11 @@ git log --oneline -- bot/cycle/detect.py
 
 ---
 
+## 2026-12-24
+
+### Dokumen
+- [`USULAN.md`](USULAN.md): hasil uji tiga ide SL long Cycle karena low DCL sering kena wick (buffer di bawah low, masuk lagi, tunggu pantulan). Tidak ada yang mengalahkan aturan sekarang, jadi stop tetap di low DCL.
+
 ## 2026-12-23
 
 ### Fitur
