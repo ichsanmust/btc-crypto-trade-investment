@@ -53,3 +53,21 @@ def test_spot_js_shows_and_sends_the_pair():
 def test_spot_js_shows_total_buy_and_sell():
     js = (STATIC / "spot.js").read_text()
     assert 'tile("Total buy", rp(s.invested_idr)' in js and 'tile("Total sell", rp(s.total_sold_idr)' in js
+
+
+def test_spot_page_keeps_every_function_after_the_simplification():
+    html = (STATIC / "spot.html").read_text()
+    js = (STATIC / "spot.js").read_text()
+    # the timeframes behind "Lainnya" plus the visible ones are still all of them
+    more = set(re.findall(r'"(\w+)": "', re.search(r"const TF_MORE = \{(.*?)\}", js).group(1)))
+    shown = set(re.findall(r'data-tf="(\w+)"', html))
+    step = set(re.findall(r'"(\w+)": \d', re.search(r"const STEP = \{(.*?)\}", js).group(1)))
+    assert not more & shown and more | shown == step
+    # every tab has its panel, and what needs attention shows on the tab while another one is open
+    for tab in ("lots", "plan", "sim"):
+        assert f'data-tab="{tab}"' in html and f'id="panel-{tab}"' in html
+    assert 'setTag("tag-lots"' in js and 'setTag("tag-plan"' in js
+    # figures moved into the details, not removed
+    for label in ("Modal aktif", "Total buy", "Total sell", "Realized PNL", "Realized PNL jual beli pendek",
+                  "Nilai sekarang", "Floating PNL", "Harga rata-rata beli", "Total PNL"):
+        assert f'tile("{label}"' in js, label

@@ -11,21 +11,27 @@
 <header id="nav"></header>
 <main class="page spot">
   <section class="section">
-    <div class="section-head"><h3>Ringkasan BTC spot</h3><span class="aside" id="kpi-note">Indodax · BTC/IDR</span></div>
-    <div class="sec-body spot-body"><div class="cyc-tiles spot-kpis" id="kpis"><div class="empty">Memuat&hellip;</div></div></div>
+    <div class="section-head"><h3>Ringkasan BTC spot</h3>
+      <span class="aside" id="kpi-note">Indodax · BTC/IDR</span>
+      <button type="button" class="btn primary" id="add">Catat transaksi</button>
+    </div>
+    <div class="sec-body spot-body">
+      <div class="cyc-tiles spot-kpis" id="kpis"><div class="empty">Memuat&hellip;</div></div>
+      <details class="cyc-details spot-more">
+        <summary>Rincian modal, jual beli, dan realized PNL</summary>
+        <div class="cyc-tiles spot-kpis-more" id="kpis-more"></div>
+      </details>
+    </div>
   </section>
   <section class="section chart-sec">
     <div class="section-head"><h3>Chart dan penanda</h3><span class="aside" id="chart-note"></span></div>
     <div class="pills spot-bar">
       <div class="spot-group" id="tf" role="group" aria-label="Timeframe">
-        <button type="button" class="pill" data-tf="1">1m</button>
-        <button type="button" class="pill" data-tf="15">15m</button>
-        <button type="button" class="pill" data-tf="30">30m</button>
         <button type="button" class="pill" data-tf="60">1H</button>
         <button type="button" class="pill" data-tf="240">4H</button>
         <button type="button" class="pill" data-tf="1D">1D</button>
-        <button type="button" class="pill" data-tf="3D">3D</button>
         <button type="button" class="pill" data-tf="1W">1W</button>
+        <button type="button" class="pill spot-menu-btn" id="tf-more" aria-expanded="false">Lainnya</button>
         <button type="button" class="pill pill-fit" id="fit" title="Tampilkan semua candle yang dimuat dan skala harga otomatis">Auto fit</button>
       </div>
       <div class="spot-group" id="mode" role="group" aria-label="Tipe chart">
@@ -37,8 +43,7 @@
         <button type="button" class="pill" data-quote="USDT">USDT</button>
       </div>
     </div>
-    <div class="spot-meta" id="meta"></div>
-    <div class="spot-meta spot-cycle" id="cycle-info"></div>
+    <div class="spot-meta"><span class="spot-meta-item" id="meta"></span><span class="spot-cycle" id="cycle-info"></span></div>
     <div class="chart-wrap">
       <div class="chart spot-chart" id="chart"></div>
       <div class="chart-dots spot-zones" id="zones"></div>
@@ -58,40 +63,45 @@
     </div>
   </section>
   <section class="section">
-    <div class="section-head"><h3>BUY terbuka</h3><span class="aside" id="lots-note"></span></div>
-    <div id="lots"><div class="empty">Memuat&hellip;</div></div>
-    <p class="note spot-lots-foot" id="lots-foot"></p>
-  </section>
-  <section class="section">
-    <div class="section-head"><h3>Rencana DCA</h3>
-      <span class="actions">
-        <button type="button" class="btn" id="plan-funds">Atur dana</button>
-        <button type="button" class="btn" id="plan-add">Tambah level</button>
-      </span>
+    <div class="spot-tabs" id="tabs" role="tablist" aria-label="Posisi dan rencana">
+      <button type="button" class="pill" role="tab" id="tab-lots" aria-controls="panel-lots" data-tab="lots">BUY terbuka<span class="spot-tag" id="tag-lots" hidden></span></button>
+      <button type="button" class="pill" role="tab" id="tab-plan" aria-controls="panel-plan" data-tab="plan">Rencana DCA<span class="spot-tag" id="tag-plan" hidden></span></button>
+      <button type="button" class="pill" role="tab" id="tab-sim" aria-controls="panel-sim" data-tab="sim">Simulasi DCA</button>
     </div>
-    <div class="sec-body spot-body"><div class="cyc-tiles spot-dca-out" id="plan-tiles"></div></div>
-    <div id="plan"><div class="empty">Memuat&hellip;</div></div>
-    <p class="note spot-lots-foot" id="plan-foot"></p>
-  </section>
-  <section class="section">
-    <div class="section-head"><h3>Simulasi DCA</h3><span class="aside">kalau beli lagi sekarang</span></div>
-    <div class="sec-body spot-body">
-      <div class="spot-dca">
-        <div class="field"><label for="dca-nominal">Nominal beli (Rp)</label>
-          <input id="dca-nominal" type="text" inputmode="numeric" autocomplete="off" placeholder="mis. 1,000,000"></div>
-        <div class="field"><label for="dca-price">Harga per BTC (Rp)</label>
-          <input id="dca-price" type="text" inputmode="decimal" autocomplete="off"></div>
-        <div class="field spot-dca-reset"><button type="button" class="btn" id="dca-reset">Reset</button></div>
+    <div role="tabpanel" id="panel-lots" aria-labelledby="tab-lots">
+      <div id="lots"><div class="empty">Memuat&hellip;</div></div>
+      <p class="note spot-lots-foot" id="lots-foot"></p>
+    </div>
+    <div role="tabpanel" id="panel-plan" aria-labelledby="tab-plan" hidden>
+      <div class="sec-body spot-body">
+        <div class="cyc-tiles spot-dca-out" id="plan-tiles"></div>
+        <div class="actions">
+          <button type="button" class="btn" id="plan-funds">Atur dana</button>
+          <button type="button" class="btn" id="plan-add">Tambah level</button>
+        </div>
       </div>
-      <div class="cyc-tiles spot-dca-out" id="dca-out"></div>
-      <p class="note">Hitungan tanpa fee dan hanya contoh, bukan saran investasi.</p>
+      <div id="plan"><div class="empty">Memuat&hellip;</div></div>
+      <p class="note spot-lots-foot" id="plan-foot"></p>
+    </div>
+    <div role="tabpanel" id="panel-sim" aria-labelledby="tab-sim" hidden>
+      <div class="sec-body spot-body">
+        <p class="note spot-sim-lead">Kalau beli lagi sekarang, harga rata-rata jadi berapa?</p>
+        <div class="spot-dca">
+          <div class="field"><label for="dca-nominal">Nominal beli (Rp)</label>
+            <input id="dca-nominal" type="text" inputmode="numeric" autocomplete="off" placeholder="mis. 1,000,000"></div>
+          <div class="field"><label for="dca-price">Harga per BTC (Rp)</label>
+            <input id="dca-price" type="text" inputmode="decimal" autocomplete="off"></div>
+          <div class="field spot-dca-reset"><button type="button" class="btn" id="dca-reset">Reset</button></div>
+        </div>
+        <div class="cyc-tiles spot-dca-out" id="dca-out"></div>
+        <p class="note">Hitungan tanpa fee dan hanya contoh, bukan saran investasi.</p>
+      </div>
     </div>
   </section>
   <section class="section">
     <div class="section-head"><h3>Riwayat transaksi</h3>
       <span class="actions">
         <a class="btn" id="export" href="/api/spot/transactions/export.csv" download>Export CSV</a>
-        <button type="button" class="btn primary" id="add">Catat transaksi</button>
       </span>
     </div>
     <div class="pills spot-bar">
@@ -111,6 +121,7 @@
   </section>
 </main>
 <div id="modal-root"></div>
+<div class="spot-menu" id="menu" popover></div>
 <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
 <script type="module" src="/static/spot.js"></script>
 </body>

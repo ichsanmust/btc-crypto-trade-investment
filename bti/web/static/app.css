@@ -1284,6 +1284,8 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.74); }
 /* ---- Spot ---- */
 .spot .section + .section { margin-top: 16px; }
 .spot-body { padding: 0 18px 16px; }
+.spot .section-head h3 { margin: 0; }
+.spot #kpi-note { margin-left: auto; }
 .spot-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 959px) { .spot-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .spot-kpis .cyc-tile-main, .spot-dca-out .cyc-tile-main { overflow-wrap: anywhere; }
@@ -1293,8 +1295,6 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.74); }
 .spot-meta { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 0 18px 12px; font-size: var(--fs-sm); }
 .spot-meta-item { display: inline-flex; gap: 6px; align-items: baseline; }
 .spot-meta-item .k { color: var(--muted); }
-.spot-meta-item b.up { color: var(--up); }
-.spot-meta-item b.down { color: var(--down-text); }
 .spot-chart { height: 480px; }
 .spot-dash { display: inline-block; width: 18px; border-top: 2px dashed var(--action); vertical-align: 3px; margin-right: 4px; }
 .spot-dash.sim { border-top: 2px dotted var(--accent); }
@@ -1321,7 +1321,22 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.74); }
 .spot-pnl.up { color: var(--up); }
 .spot-pnl.down { color: var(--down-text); }
 .spot-pair-sub { display: block; color: var(--muted); font-size: var(--fs-xs); }
-.spot-cycle { color: var(--text-soft); }
+.spot-cycle { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-soft); }
+.spot-more { margin-top: 12px; }
+.spot-kpis-more { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.spot-kpis-more .cyc-tile-main { overflow-wrap: anywhere; }
+.spot-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 18px 12px; }
+.spot-tag { margin-left: 8px; font-size: var(--fs-xs); font-weight: 600; }
+.spot-tag.hit, .spot-tag.warn { padding: 1px 8px; border-radius: 999px; background: var(--card); }
+.spot-tag.hit { color: var(--up); }
+.spot-tag.warn { color: var(--manage); }
+.spot-sim-lead { margin: 0 0 12px; }
+.spot-menu-btn { min-width: 44px; }
+.spot-menu { position: fixed; inset: auto; margin: 0; padding: 4px; min-width: 120px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--card); color: var(--text); }
+.spot-menu button { display: block; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.spot-menu button:hover, .spot-menu button:focus-visible { background: var(--surface-hover); }
+.spot-menu button.on { font-weight: 700; color: var(--accent); }
+.spot-menu button.danger { color: var(--down-text); }
 .spot-cycle:empty { display: none; }
 .spot-cycle .k { color: var(--muted); }
 .spot-warn { color: var(--manage) !important; }
@@ -1375,7 +1390,10 @@ body.modal-open { overflow: hidden; }
 .spot-confirm-actions { display: flex; gap: 10px; }
 .spot-confirm-actions .btn { flex: 1 1 0; min-height: 40px; }
 @media (max-width: 767px) {
-  .spot-kpis, .spot-dca-out { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spot-kpis, .spot-kpis-more, .spot-dca-out { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spot-tabs { padding: 12px 14px 10px; }
+  .spot #add { margin-left: auto; }
+  .spot #kpi-note { order: 1; flex: 1 1 100%; margin-left: 0; text-align: left; }
   .spot-chart { height: 360px; }
   .spot-bar { padding: 4px 14px 10px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .spot-bar::-webkit-scrollbar { display: none; }
