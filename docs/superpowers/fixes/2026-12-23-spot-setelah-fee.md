@@ -24,7 +24,7 @@ Form dan API menghitung nominal = harga × jumlah BTC tanpa memperhitungkan fee,
 - `bti/spot/calc.py`, `bti/web/spot_api.py` (CSV `net_idr`): fee SELL tidak dipotong lagi, karena nominalnya sudah bersih.
 - `bti/web/static/spot.js`: form menghitung dengan aturan yang sama, dan petunjuknya mengikuti jenis transaksi.
 - `scripts/import_spot_from_scanner.py`: data scanner (sebelum fee) dikonversi dulu, termasuk untuk pengecekan duplikat.
-- Data lama: `database/update/2026-12-23_0652_nominal_spot_dikurangi_fee.sql` lalu `2026-12-23_0656_jumlah_btc_beli_setelah_fee.sql`.
+- Data lama: `database/update/2026-12-23_0652_nominal_spot_dikurangi_fee.sql` lalu `2026-12-23_0656_jumlah_btc_beli_setelah_fee.sql`. Kedua file dihapus 2026-12-24 karena aplikasi belum di VPS dan hasilnya sudah ada di backup penuh; isinya masih ada di riwayat git.
 
 ## Dampak
 

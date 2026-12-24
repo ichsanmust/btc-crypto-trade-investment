@@ -29,7 +29,9 @@
 - Task berikutnya dengan model yang sama dan file yang berkaitan dikirim ke subagent yang sudah ada lewat SendMessage, bukan subagent baru, supaya konteksnya terpakai ulang. Subagent baru hanya untuk model yang berbeda, area kode yang lain, atau saat konteks subagent lama sudah terlalu panjang.
 
 ## Perubahan database
-- Setiap perubahan tabel, kolom, atau data punya file bertanggal sampai menit di `database/update/`, dibuat dengan `.venv/bin/python scripts/db.py new <nama>` (struktur: buat migrasi Alembic dulu, lalu tambah `--revision <revisi>`). Aturan lengkap: [`database/README.md`](database/README.md).
+- Setiap kali minta persetujuan merge atau push ke `main`, tanyakan ke pemilik repo: aplikasi sudah di VPS atau masih di lokal?
+- **Masih di lokal:** tidak perlu file di `database/update/`; cukup backup database lokal (`.venv/bin/python scripts/db.py backup --full-only --out data/backups`). Pemasangan pertama di VPS memakai backup penuh. Perubahan struktur tetap lewat migrasi Alembic.
+- **Sudah di VPS:** setiap perubahan tabel, kolom, atau data wajib punya file bertanggal sampai menit di `database/update/`, dibuat dengan `.venv/bin/python scripts/db.py new <nama>` (struktur: buat migrasi Alembic dulu, lalu tambah `--revision <revisi>`). Aturan lengkap: [`database/README.md`](database/README.md).
 - Repo ini publik: file `database/init/*_full.sql.gz`, rahasia, dan transaksi pribadi tidak boleh di-commit.
 
 ## Test

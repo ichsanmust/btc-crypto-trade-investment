@@ -55,7 +55,7 @@ def key(ts: int, side: str, price, qty) -> tuple:
 
 def net_amounts(r: dict) -> tuple[Decimal, Decimal]:
     """Quantity and nominal after the fee. The scanner stores both before it; here a BUY holds the BTC received
-    and a SELL the rupiah received (same rule as database/update/2026-12-23_*)."""
+    and a SELL the rupiah received (see docs/superpowers/fixes/2026-12-23-spot-setelah-fee.md)."""
     qty, fee = Decimal(str(r["quantity"])), Decimal(str(r["fee_idr"] or 0))
     total = (Decimal(str(r["total_idr"])) - fee).quantize(Decimal("0.01"))
     if str(r["side"]).upper() == "BUY" and fee > 0:
