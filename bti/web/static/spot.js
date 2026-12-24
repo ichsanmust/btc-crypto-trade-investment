@@ -7,7 +7,8 @@ const WIB = 7 * 3600;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const STEP = { "1": 60, "15": 900, "30": 1800, "60": 3600, "240": 14400, "1D": 86400, "3D": 259200, "1W": 604800 };
-const KEY = { tf: "btcti.spot.tf", mode: "btcti.spot.mode", quote: "btcti.spot.quote", per: "btcti.spot.per" };
+const KEY = { tf: "btcti.spot.tf", mode: "btcti.spot.mode", quote: "btcti.spot.quote", per: "btcti.spot.per", tab: "btcti.spot.tab" };
+const TF_MORE = { "1": "1m", "15": "15m", "30": "30m", "3D": "3D" };   // behind the "Lainnya" button
 const LIVE_MS = 10000;   // same cadence as the Cycle page
 const VISIBLE_BARS = 150;
 
@@ -16,6 +17,7 @@ const stored = (k, ok, d) => { const v = localStorage.getItem(KEY[k]); return ok
 const st = {
   tf: stored("tf", Object.keys(STEP), "1D"), mode: stored("mode", ["candle", "line"], "candle"),
   quote: stored("quote", ["IDR", "USDT"], "IDR"), per: Number(stored("per", ["10", "25", "50"], "10")),
+  tab: stored("tab", ["lots", "plan", "sim"], "lots"),
   side: "", page: 1, summary: null, chart: null, txs: [], token: 0, series: null, avgLine: null, simLine: null, simAvg: null,
   groups: [], pinned: null, dcaPrice: false,
 };
@@ -91,11 +93,13 @@ function renderKpis() {
   const s = st.summary;
   if (!s) return;
   $("kpis").replaceChildren(
-    tile("Modal aktif", rp(s.cost_basis_idr), `${btc(s.held_qty)} BTC dipegang`),
-    tile("Nilai sekarang", rp(s.current_value_idr), s.usdt_idr ? `kurs 1 USDT = ${rp(s.usdt_idr)}` : "kurs USDT belum ada"),
+    tile("Nilai sekarang", rp(s.current_value_idr), `${btc(s.held_qty)} BTC dipegang`),
     tile("Floating PNL", rpSigned(s.floating_pnl_idr), s.floating_pnl_pct == null ? "belum ada posisi" : pct(s.floating_pnl_pct), sign(s.floating_pnl_idr)),
+    tile("Harga rata-rata beli", rp(s.avg_buy_idr), s.avg_buy_usdt == null ? "" : `sekitar ${fmtNum(s.avg_buy_usdt, 2)} USDT`),
     tile("Total PNL", rpSigned(s.total_pnl_idr),
-      s.total_pnl_pct == null ? "belum ada pembelian" : `${pct(s.total_pnl_pct)} dari total pembelian ${rp(s.invested_idr)}`, sign(s.total_pnl_idr)),
+      s.total_pnl_pct == null ? "belum ada pembelian" : `${pct(s.total_pnl_pct)} dari total pembelian`, sign(s.total_pnl_idr)));
+  $("kpis-more").replaceChildren(
+    tile("Modal aktif", rp(s.cost_basis_idr), s.usdt_idr ? `kurs 1 USDT = ${rp(s.usdt_idr)}` : "kurs USDT belum ada"),
     tile("Total buy", rp(s.invested_idr), `${s.buy_count} transaksi · termasuk fee`),
     tile("Total sell", rp(s.total_sold_idr), `${s.sell_count} transaksi · setelah fee`),
     tile("Realized PNL", rpSigned(s.realized_pnl_idr), `total fee ${rp(s.total_fee_idr)}`, sign(s.realized_pnl_idr)),
@@ -103,17 +107,62 @@ function renderKpis() {
 }
 
 function renderMeta() {
-  const s = st.summary, c = st.chart;
-  if (!s || !c) return;
-  const usdt = st.quote === "USDT";
-  const price = (v) => (v == null ? "—" : usdt ? `${fmtNum(v, 2)} USDT` : rp(v));
-  const item = (k, v, cls = "") => el("span", { class: "spot-meta-item" }, el("span", { class: "k", text: k }), el("b", { class: cls, text: v }));
-  $("meta").replaceChildren(
-    item("Harga live", price(c.live_price)),
-    item("Avg buy", price(c.avg_buy_price)),
-    item("BTC dipegang", btc(s.held_qty)),
-    item("Floating PNL", s.floating_pnl_idr == null ? "—" : `${rpSigned(s.floating_pnl_idr)} (${pct(s.floating_pnl_pct)})`, sign(s.floating_pnl_idr)),
-    item("Transaksi", `${s.buy_count} BUY · ${s.sell_count} SELL`));
+  if (!st.chart) return;
+  $("meta").replaceChildren(el("span", { class: "k", text: "Harga live" }),
+    el("b", { text: st.chart.live_price == null ? "—" : money(st.chart.live_price) }));
+}
+
+// ---- small menu (timeframe "Lainnya", row actions) and tabs --------------------------------
+// One popover in the top layer: the tables and the pill bar scroll sideways and would clip a normal dropdown.
+let menuBtn = null, pressedOpen = null;
+document.addEventListener("pointerdown", () => { pressedOpen = menuBtn; }, true);   // before light dismiss closes it
+
+function openMenu(ev, items) {
+  const btn = ev.currentTarget, menu = $("menu");
+  if (ev.detail && pressedOpen === btn) return;   // second click on the same button only closes
+  menu.replaceChildren(...items.map(([text, run, cls]) => el("button", { type: "button", class: cls || "", text,
+    onclick: () => { menu.hidePopover(); run(btn); } })));
+  menu.showPopover();
+  menuBtn = btn;
+  btn.setAttribute("aria-expanded", "true");
+  const r = btn.getBoundingClientRect(), below = r.bottom + 4 + menu.offsetHeight <= innerHeight;
+  menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${below ? r.bottom + 4 : Math.max(8, r.top - 4 - menu.offsetHeight)}px`;
+  menu.querySelector("button").focus({ preventScroll: true });
+}
+$("menu").addEventListener("beforetoggle", (ev) => {
+  if (ev.newState !== "closed" || !menuBtn) return;
+  menuBtn.setAttribute("aria-expanded", "false");
+  menuBtn = null;
+});
+addEventListener("scroll", () => { if (menuBtn) $("menu").hidePopover(); }, true);
+
+function setTab(tab, focus) {
+  st.tab = tab;
+  localStorage.setItem(KEY.tab, tab);
+  for (const b of $("tabs").querySelectorAll("[data-tab]")) {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", String(on));
+    b.tabIndex = on ? 0 : -1;
+    if (on && focus) b.focus();
+    $(`panel-${b.dataset.tab}`).hidden = !on;
+  }
+}
+$("tabs").addEventListener("click", (ev) => { const b = ev.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); });
+$("tabs").addEventListener("keydown", (ev) => {
+  const all = ["lots", "plan", "sim"], step = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
+  if (!step) return;
+  ev.preventDefault();
+  setTab(all[(all.indexOf(st.tab) + step + all.length) % all.length], true);
+});
+
+// What needs attention stays visible on the tab itself, also while another tab is open.
+function setTag(id, text, cls = "") {
+  const t = $(id);
+  t.hidden = !text;
+  t.textContent = text;
+  t.className = `spot-tag ${cls}`.trim();
 }
 
 // ---- chart --------------------------------------------------------------------------------
@@ -428,7 +477,8 @@ function targetCell(x) {
 
 function renderLots() {
   const d = st.lots, th = (t, r) => el("th", { class: r ? "r" : "", text: t });
-  $("lots-note").textContent = d.lots.length ? `${d.lots.length} BUY masih memegang BTC` : "";
+  const hit = d.lots.filter((x) => x.target_reached).length;
+  setTag("tag-lots", hit ? `${hit} target tersentuh` : d.lots.length ? String(d.lots.length) : "", hit ? "hit" : "");
   $("lots-foot").textContent = d.lots.length
     ? `Impas dan hasil sudah dikurangi fee beli dan fee jual ${fmtNum(d.sell_fee_pct, 2)}%. Alert target dinyalakan di Setting.`
       + (d.unpaired_sells ? ` ${d.unpaired_sells} SELL belum dipasangkan penuh, jadi sisa BTC di sini lebih besar dari yang sebenarnya.` : "")
@@ -507,6 +557,8 @@ function renderPlan() {
     tile("Total dana", p ? rp(p.total_idr) : "—", p ? `mulai ${wibDay(p.start_ts)}` : "klik Atur dana untuk mengisi"),
     tile("Sisa dana", rp(d.left_idr), p ? `terpakai ${rp(d.spent_idr)} · masuk dari jual ${rp(d.received_idr)}` : "dihitung setelah dana diisi", d.left_idr < 0 ? "down" : ""),
     tile("Level belum terisi", rp(d.open_need_idr), d.short_idr > 0 ? `kurang ${rp(d.short_idr)} dari sisa dana` : p ? "cukup dari sisa dana" : "", d.short_idr > 0 ? "warn" : ""));
+  const touched = d.levels.filter((x) => x.reached && !x.buys.length).length;
+  setTag("tag-plan", [touched ? `${touched} level tersentuh` : "", d.short_idr > 0 || d.left_idr < 0 ? "dana kurang" : ""].filter(Boolean).join(" · "), "warn");
   $("plan-foot").textContent = d.levels.length ? "Level terisi kalau dipilih di form BUY. Alert level dinyalakan di Setting. Info saja, bukan saran beli." : "";
   if (!d.levels.length) { $("plan").replaceChildren(el("div", { class: "empty", text: "Belum ada level. Tambahkan harga dan nominal yang direncanakan." })); return; }
   const status = (x) => x.buys.length ? [el("span", { class: "spot-hit", text: "terisi" }), el("span", { class: "spot-pair-sub", text: `${x.buys.map((i) => `#${i}`).join(", ")} · ${rp(x.filled_idr)}` })]
@@ -678,8 +730,8 @@ function renderTable() {
     el("td", { class: "r spot-pair", "data-label": "Profit pasangan" }, ...pairCell(tx)),
     el("td", { class: "spot-notes", "data-label": "Catatan", text: tx.notes || "" }),
     el("td", { class: "r spot-act" },
-      el("button", { type: "button", class: "pill", text: "Edit", "aria-label": `Edit transaksi ${tx.id}`, onclick: (e) => openForm(tx, e.currentTarget) }),
-      el("button", { type: "button", class: "pill pill-danger", text: "Hapus", "aria-label": `Hapus transaksi ${tx.id}`, onclick: (e) => openDelete(tx, e.currentTarget) }))));
+      el("button", { type: "button", class: "pill spot-menu-btn", text: "⋯", "aria-label": `Aksi transaksi ${tx.id}`, "aria-expanded": "false",
+        onclick: (e) => openMenu(e, [["Edit", (b) => openForm(tx, b)], ["Hapus", (b) => openDelete(tx, b), "danger"]]) }))));
   $("table").replaceChildren(el("table", { class: "table-blocks spot-table" },
     el("thead", {}, el("tr", {}, th("Waktu (WIB)"), th("Jenis · ID"), th("Harga", 1), th("Jumlah BTC", 1), th("Nominal · Fee", 1), th("Profit pasangan", 1), th("Catatan"), th("Aksi", 1))),
     el("tbody", {}, body)));
@@ -963,6 +1015,9 @@ $("export").addEventListener("click", async (ev) => {
 // ---- controls and boot -------------------------------------------------------------------------------
 function markOn() {
   for (const b of $("tf").querySelectorAll("button")) b.classList.toggle("on", b.dataset.tf === st.tf);
+  $("tf-more").textContent = TF_MORE[st.tf] || "Lainnya";
+  $("tf-more").classList.toggle("on", st.tf in TF_MORE);
+  $("tf-more").setAttribute("aria-label", TF_MORE[st.tf] ? `Timeframe lainnya, sekarang ${TF_MORE[st.tf]}` : "Timeframe lainnya");
   for (const b of $("mode").querySelectorAll("button")) b.classList.toggle("on", b.dataset.mode === st.mode);
   for (const b of $("quote").querySelectorAll("button")) b.classList.toggle("on", b.dataset.quote === st.quote);
   for (const b of $("side").querySelectorAll("button")) b.classList.toggle("on", b.dataset.side === st.side);
@@ -981,7 +1036,15 @@ $("fit").addEventListener("click", () => {
   chart.priceScale("right").applyOptions({ autoScale: true });
   chart.timeScale().fitContent();
 });
-pick("tf", "tf", (v) => { if (v === st.tf) return; st.tf = v; localStorage.setItem(KEY.tf, v); st.pinned = null; hideTip(); loadChart(false); });
+function setTf(v) {
+  if (v === st.tf) return;
+  st.tf = v; localStorage.setItem(KEY.tf, v);
+  st.pinned = null; hideTip();
+  loadChart(false);
+}
+pick("tf", "tf", setTf);
+$("tf-more").addEventListener("click", (ev) => openMenu(ev, Object.entries(TF_MORE).map(([v, text]) =>
+  [text, () => { setTf(v); markOn(); }, v === st.tf ? "on" : ""])));
 pick("mode", "mode", (v) => {
   if (v === st.mode) return;
   st.mode = v; localStorage.setItem(KEY.mode, v);
@@ -1002,6 +1065,7 @@ $("per").addEventListener("change", () => { st.per = Number($("per").value); loc
 $("add").addEventListener("click", (ev) => openForm(null, ev.currentTarget));
 
 markOn();
+setTab(st.tab);
 buildSeries();
 initShell();
 connectWs(() => {});  // nav price and status only
