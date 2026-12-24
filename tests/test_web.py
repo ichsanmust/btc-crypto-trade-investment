@@ -121,26 +121,29 @@ def test_login_logout_and_password(rig):
     assert c.get("/api/settings").status_code == 401
 
 
-def test_settings_roundtrip_hides_token(rig):
+def test_settings_roundtrip_hides_token_and_chat_id(rig):
     c = rig.client
     login(c)
     s = c.get("/api/settings").json()
-    assert s == {"telegram_chat_id": "", "cycle_alert_telegram": False, "spot_alert_telegram": False,
+    assert s == {"telegram_chat_id_set": False, "cycle_alert_telegram": False, "spot_alert_telegram": False,
                  "telegram_bot_token_set": False, "telegram_bot_token_hint": ""}
     r = c.post("/api/settings", json={"telegram_bot_token": TOKEN, "telegram_chat_id": "-100123",
                                       "cycle_alert_telegram": True}, headers=ORIGIN)
     assert r.status_code == 200
     body = r.json()
     assert body["telegram_bot_token_set"] is True and body["telegram_bot_token_hint"] == "…mnop"
-    assert body["telegram_chat_id"] == "-100123" and body["cycle_alert_telegram"] is True
-    assert TOKEN not in r.text and TOKEN not in c.get("/api/settings").text
+    assert body["telegram_chat_id_set"] is True and body["cycle_alert_telegram"] is True
+    for text in (r.text, c.get("/api/settings").text):
+        assert TOKEN not in text and "100123" not in text
     r = c.post("/api/settings", json={"telegram_chat_id": "abc"}, headers=ORIGIN)
     assert r.status_code == 422 and r.json()["detail"].startswith("telegram_chat_id:")
     r = c.post("/api/settings", json={"telegram_bot_token": "nope"}, headers=ORIGIN)
     assert r.status_code == 422 and r.json()["detail"].startswith("telegram_bot_token:")
     assert c.post("/api/settings", json={"risk_per_trade_pct": 1}, headers=ORIGIN).status_code == 422
     r = c.post("/api/settings", json={"telegram_bot_token": ""}, headers=ORIGIN)
-    assert r.json()["telegram_bot_token_set"] is False
+    assert r.json()["telegram_bot_token_set"] is False and r.json()["telegram_chat_id_set"] is True
+    r = c.post("/api/settings", json={"telegram_chat_id": ""}, headers=ORIGIN)
+    assert r.json()["telegram_chat_id_set"] is False
 
 
 def test_settings_post_needs_origin(rig):

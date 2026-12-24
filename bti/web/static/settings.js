@@ -28,7 +28,9 @@ function renderSettings(s) {
     placeholder: s.telegram_bot_token_set ? `tersimpan (${s.telegram_bot_token_hint}) · kosong = tidak diubah` : "123456789:ABC…" });
   const clear = el("input", { id: "s-token-clear", name: "token_clear", type: "checkbox", disabled: !s.telegram_bot_token_set });
   const chat = el("input", { id: "s-telegram_chat_id", name: "telegram_chat_id", type: "text", inputmode: "text",
-    autocomplete: "off", value: s.telegram_chat_id, placeholder: "contoh -1001234567890 atau @nama_channel" });
+    autocomplete: "off", spellcheck: "false",
+    placeholder: s.telegram_chat_id_set ? "tersimpan · kosong = tidak diubah" : "contoh -1001234567890 atau @nama_channel" });
+  const clearChat = el("input", { id: "s-chat-clear", name: "chat_clear", type: "checkbox", disabled: !s.telegram_chat_id_set });
   const alert = el("input", { id: "s-cycle_alert_telegram", name: "cycle_alert_telegram", type: "checkbox", checked: s.cycle_alert_telegram });
   const spot = el("input", { id: "s-spot_alert_telegram", name: "spot_alert_telegram", type: "checkbox", checked: s.spot_alert_telegram });
   $("settings-fields").replaceChildren(
@@ -39,7 +41,9 @@ function renderSettings(s) {
     el("label", { class: "check", for: clear.id }, clear, el("span", { text: "Hapus token tersimpan" })),
     el("div", { class: "field" },
       el("label", { for: chat.id, text: "Chat id Telegram" }), chat,
+      el("span", { class: "hint", text: s.telegram_chat_id_set ? "Chat id tersimpan. Isi hanya kalau mau diganti." : "Belum ada chat id." }),
       el("p", { class: "error", "data-error": "telegram_chat_id" })),
+    el("label", { class: "check", for: clearChat.id }, clearChat, el("span", { text: "Hapus chat id tersimpan" })),
     el("label", { class: "check", for: alert.id }, alert,
       el("span", {}, "Alert Telegram halaman Cycle ", el("span", { class: "muted", text: "· sinyal long/short, keluar posisi, zona waspada, pengingat 4-year low (info saja)" }))),
     el("p", { class: "error", "data-error": "cycle_alert_telegram" }),
@@ -60,7 +64,8 @@ async function saveSettings(ev) {
   if (form.elements.token_clear.checked) changes.telegram_bot_token = "";
   else if (token) changes.telegram_bot_token = token;
   const chat = form.elements.telegram_chat_id.value.trim();
-  if (chat !== view.saved.telegram_chat_id) changes.telegram_chat_id = chat;
+  if (form.elements.chat_clear.checked) changes.telegram_chat_id = "";
+  else if (chat) changes.telegram_chat_id = chat;
   const alert = form.elements.cycle_alert_telegram.checked;
   if (alert !== view.saved.cycle_alert_telegram) changes.cycle_alert_telegram = alert;
   const spot = form.elements.spot_alert_telegram.checked;

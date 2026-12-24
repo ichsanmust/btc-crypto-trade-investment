@@ -25,9 +25,11 @@ def test_save_reload_and_validation(session):
     assert load_settings(session).telegram_chat_id == "@my_channel"
 
 
-def test_public_settings_hide_token():
-    out = public_settings(AppSettings(telegram_bot_token=TOKEN, telegram_chat_id="1"))
+def test_public_settings_hide_token_and_chat_id():
+    out = public_settings(AppSettings(telegram_bot_token=TOKEN, telegram_chat_id="-1009876"))
     assert "telegram_bot_token" not in out and TOKEN not in str(out)
+    assert "telegram_chat_id" not in out and "1009876" not in str(out)
+    assert out["telegram_chat_id_set"] is True and public_settings(AppSettings())["telegram_chat_id_set"] is False
     assert out["telegram_bot_token_set"] is True and out["telegram_bot_token_hint"] == "…mnop"
 
 
