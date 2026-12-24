@@ -28,3 +28,22 @@ def test_live_r(signal, price, expected):
     out = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=20)
     assert out.returncode == 0, out.stderr
     assert float(out.stdout) == pytest.approx(expected)
+
+
+ZONES = [{"kind": "hari ke-40", "start": 100, "end": 200}, {"kind": "jendela WCL", "start": 500, "end": 700},
+         {"kind": "hari ke-40", "start": 900, "end": None}]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node tidak terpasang")
+@pytest.mark.parametrize("now, expected", [
+    (99, None), (100, "hari ke-40"), (200, "hari ke-40"),
+    (201, None),              # ended by the clock, also while the current weekly bar began before the end
+    (600, "jendela WCL"),     # has an end, and must show before the chart bars are loaded (fix 2026-12-24)
+    (800, None), (10_000, "hari ke-40"),
+])
+def test_active_zone(now, expected):
+    code = (f"import {{ activeZone }} from {json.dumps(MODULE.as_uri())};"
+            f"console.log(JSON.stringify(activeZone({json.dumps(ZONES)}, {now})?.kind ?? null), activeZone(null, 1) === undefined);")
+    out = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == f"{json.dumps(expected)} true"

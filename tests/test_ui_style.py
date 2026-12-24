@@ -84,6 +84,18 @@ def test_cycle_layer_buttons_match_defaults():
     assert {k for k, v in defaults.items() if v == "false"} == {"dcl60"}   # comparison layer: opt-in
 
 
+
+def test_cycle_layer_modes():
+    """Three choices for the chart; the short one names real layers and an older saved choice stays in force."""
+    html = (STATIC / "cycle.html").read_text()
+    js = (STATIC / "cycle.js").read_text()
+    assert set(re.findall(r'data-mode="(\w+)"', html)) == {"ringkas", "lengkap", "custom"}
+    short = re.search(r"ringkas: \{ \.\.\..*?\]\)\)?, (.*?) \},", js).group(1)
+    assert set(re.findall(r"(\w+): true", short)) == {"dcl", "long", "short", "zone"}
+    assert "lengkap: LAYER_DEFAULT," in js
+    assert 'customLayers() ? "custom" : "ringkas"' in js
+
+
 def test_branding_and_only_kept_pages():
     for path in STATIC.glob("*.html"):
         text = path.read_text()

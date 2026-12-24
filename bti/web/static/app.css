@@ -1257,8 +1257,27 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, 0.74); }
 .cyc-tips { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text-soft); font-size: var(--fs-xs); line-height: 1.5; }
 .cyc-tips b { color: var(--text); }
 @media (max-width: 767px) { .cyc-dgrid, .cyc-stats { grid-template-columns: 1fr; } .cyc-stat { flex-direction: column; align-items: stretch; gap: 6px; } }
-.cyc-signal { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.cyc-signal-body { display: grid; gap: 10px; padding-top: 10px; }
+.cyc-signal { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 .cyc-signal .muted { color: var(--muted); }
+.cyc-signal > summary { cursor: pointer; list-style: none; }
+.cyc-signal > summary::-webkit-details-marker { display: none; }
+.cyc-signal > summary > span:first-child::before { content: "▸ "; color: var(--muted); }
+.cyc-signal[open] > summary > span:first-child::before { content: "▾ "; }
+.cyc-signal > summary:focus-visible, .cycle-guide > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.cyc-lead { margin: 0 0 4px; font-size: var(--fs-base); line-height: 1.5; color: var(--text-soft); }
+.cyc-lead b { color: var(--text); }
+.cyc-lead .up { color: var(--up); }
+.cyc-lead .down { color: var(--down-text); }
+.cycle .cycle-mode { padding: 12px 18px 4px; }
+.cycle-mode .aside-lbl { flex: none; margin-right: 4px; color: var(--muted); font-size: var(--fs-xs); }
+.cyc-toggle[hidden], .cycle-layers .cyc-group[hidden] { display: none; }
+.cyc-toggle:disabled { min-height: 0; padding: 0 8px 0 0; border-color: transparent; cursor: default; color: var(--text-soft); }
+.cycle .section-head h3 { margin: 0; }
+.cycle-guide > summary { cursor: pointer; list-style: none; padding-bottom: 14px; }
+.cycle-guide > summary::-webkit-details-marker { display: none; }
+.cycle-guide > summary h3::before { content: "▸ "; color: var(--muted); }
+.cycle-guide[open] > summary h3::before { content: "▾ "; }
 .cyc-signal-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; font-weight: 700; color: var(--text); }
 .cyc-signal-title .muted { font-weight: 400; font-size: var(--fs-xs); }
 .cyc-pos { display: grid; gap: 10px; }

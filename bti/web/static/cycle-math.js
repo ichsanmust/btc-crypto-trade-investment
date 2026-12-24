@@ -7,3 +7,9 @@ export function liveR(s, price) {
   const gain = s.side === "long" ? price - s.entry : s.entry - price;
   return Math.max(-1, gain / Math.abs(s.entry - s.sl));
 }
+
+/** The warning zone in force at `now`, or undefined. By the clock, not by the last bar drawn: the bars may not be
+ *  loaded yet, and a weekly bar starts days before now. Same rule as the Spot page (service.moments). */
+export function activeZone(zones, now) {
+  return (zones || []).find((z) => z.start <= now && (z.end == null || z.end >= now));
+}
