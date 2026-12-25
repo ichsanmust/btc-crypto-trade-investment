@@ -4,6 +4,8 @@ Panduan bertahap dari **VPS baru (kosong)** sampai aplikasi berjalan 24/7 (MySQL
 
 VPS yang sudah menjalankan app lain (mis. btc-ai-bot)? Pakai [`deploy-vps-existing.md`](deploy-vps-existing.md).
 
+**Panduan ini menimpa `/etc/caddy/Caddyfile`, jadi hanya untuk VPS kosong.** Bila BTC AI Bot, BTC Crypto Trade and Investment, atau Cashflow sudah terpasang, berhenti dan pakai panduan existing. Bila app lain dipasang belakangan, ikuti [Peta aplikasi di VPS](deploy-vps-existing.md#peta-aplikasi-di-vps-saling-melindungi) untuk setiap update dan rollback.
+
 ---
 
 ## Instruksi untuk AI Agent (Claude CLI di VPS) — baca dulu
