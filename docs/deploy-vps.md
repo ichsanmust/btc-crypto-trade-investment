@@ -44,7 +44,7 @@ VPS yang sudah menjalankan app lain (mis. btc-ai-bot)? Pakai [`deploy-vps-existi
 lsb_release -ds; python3 --version
 free -h; df -h /
 sudo ss -ltnp | grep -E ':(22|80|443|3306|8002)\b' || true
-sudo ss -ltnp | grep sshd
+sudo ss -ltnp | grep -E 'sshd|"systemd"'
 systemctl is-active mysql caddy nginx apache2 2>/dev/null || true
 sudo ufw status || true
 id btcti 2>/dev/null; ls -d /opt/btc-trade-investment 2>/dev/null || true
@@ -61,7 +61,7 @@ curl -s -o /dev/null -w "api.telegram.org: %{http_code}\n" --max-time 8 https://
   sudo add-apt-repository -y ppa:deadsnakes/ppa
   sudo apt install -y python3.12 python3.12-venv
   ```
-- SSH memakai port selain 22 (lihat baris `sshd`): di Tahap 1 izinkan **port itu** di `ufw`, bukan hanya `OpenSSH`.
+- SSH memakai port selain 22 (lihat baris `sshd` atau `systemd`; Ubuntu 24.04 membuka port SSH lewat systemd): di Tahap 1 izinkan **port itu** di `ufw`, bukan hanya `OpenSSH`.
 - User `btcti` atau folder `/opt/btc-trade-investment` sudah ada (instalasi sebelumnya).
 - `data-api.binance.vision` gagal: harga dan data Cycle tidak akan jalan; tanyakan pemilik.
 - `indodax.com` bukan 200: harga dan chart halaman Spot kosong (Indodax bisa memblokir IP datacenter); transaksi tetap tersimpan. Laporkan ke pemilik.
@@ -291,6 +291,8 @@ Backup jam 03:00, simpan 14 hari. `pipefail` membuat dump yang gagal berhenti se
 ## Tahap 8: Update dari Git
 
 ```bash
+(
+set -e   # berhenti di perintah pertama yang gagal
 cd /opt/btc-trade-investment
 sudo -u btcti git status --short        # harus kosong
 sudo -u btcti git rev-parse --short HEAD   # catat: versi untuk rollback
@@ -301,9 +303,10 @@ sudo -u btcti .venv/bin/python scripts/db.py status
 sudo -u btcti .venv/bin/python scripts/db.py apply
 sudo systemctl restart btc-trade-investment
 sleep 8; curl -s http://127.0.0.1:8002/api/health; echo
+)
 ```
 
-Jalankan satu per satu dan berhenti bila ada yang gagal. `db.py apply` menjalankan file baru di `database/update/` (lihat [`database/README.md`](../database/README.md)); migrasi yang belum jalan juga otomatis dijalankan saat aplikasi start. Prompt siap pakai untuk agent: [`prompt-agent-vps.md`](prompt-agent-vps.md).
+Blok ini berhenti sendiri di perintah pertama yang gagal. Bila hasil health tidak muncul di akhir, update belum selesai: laporkan pesan terakhirnya dan jangan melanjutkan. `db.py apply` menjalankan file baru di `database/update/` (lihat [`database/README.md`](../database/README.md)); migrasi yang belum jalan juga otomatis dijalankan saat aplikasi start. Prompt siap pakai untuk agent: [`prompt-agent-vps.md`](prompt-agent-vps.md).
 
 ---
 
