@@ -28,7 +28,7 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-25
 
 ### Fitur
-- `1776050` Pesan Telegram Spot, Cycle, dan tes koneksi lebih rapi: judul dan angka penting tebal, satu info per baris, nama bulan bahasa Indonesia, catatan penutup lebih pendek. Hitungan dan waktu kirim tidak berubah. Deploy: belum
+- `1776050` Pesan Telegram Spot, Cycle, dan tes koneksi lebih rapi: judul dan angka penting tebal, satu info per baris, nama bulan bahasa Indonesia, catatan penutup lebih pendek. Hitungan dan waktu kirim tidak berubah. Deploy: lokal sejak 2026-12-25; VPS belum
 - `2a285f6` Chart Spot: bulatan BUY yang sudah dipasangkan dengan SELL berwarna setengah biru setengah kuning, dan seperempat kuning kalau baru dijual sebagian. Keterangan bulatan menulis "Sudah dijual semua" atau "Dijual sebagian" dengan sisa BTC-nya. Deploy: lokal sejak 2026-12-25; VPS belum
 - `6bda6b4` Halaman Setting: chat id Telegram tidak lagi ditampilkan atau dikirim ke browser, hanya info tersimpan. Kolom kosong berarti tidak diubah; menghapus lewat saklar "Hapus chat id tersimpan", sama seperti token. Deploy: lokal sejak 2026-12-25; VPS belum
 
