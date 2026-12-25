@@ -28,7 +28,7 @@ git log --oneline -- bot/cycle/detect.py
 ## 2026-12-25
 
 ### Fitur
-- `2a285f6` Chart Spot: bulatan BUY yang sudah dipasangkan dengan SELL berwarna setengah biru setengah kuning, dan seperempat kuning kalau baru dijual sebagian. Keterangan bulatan menulis "Sudah dijual semua" atau "Dijual sebagian" dengan sisa BTC-nya. Deploy: belum
+- `2a285f6` Chart Spot: bulatan BUY yang sudah dipasangkan dengan SELL berwarna setengah biru setengah kuning, dan seperempat kuning kalau baru dijual sebagian. Keterangan bulatan menulis "Sudah dijual semua" atau "Dijual sebagian" dengan sisa BTC-nya. Deploy: lokal sejak 2026-12-25; VPS belum
 - `6bda6b4` Halaman Setting: chat id Telegram tidak lagi ditampilkan atau dikirim ke browser, hanya info tersimpan. Kolom kosong berarti tidak diubah; menghapus lewat saklar "Hapus chat id tersimpan", sama seperti token. Deploy: lokal sejak 2026-12-25; VPS belum
 
 ## 2026-12-24
