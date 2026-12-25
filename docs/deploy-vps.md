@@ -181,7 +181,7 @@ Skema dibuat oleh migrasi Alembic atau file impor di atas. `.env` hanya berisi `
 Password diketik interaktif dan tidak boleh lewat agent. Pemilik menjalankan sendiri di sesi SSH:
 
 ```bash
-sudo -u btcti /opt/btc-trade-investment/.venv/bin/python -m bti.cli set-password --username admin
+cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -m bti.cli set-password --username admin
 ```
 
 Agent cukup mengecek user sudah ada:
