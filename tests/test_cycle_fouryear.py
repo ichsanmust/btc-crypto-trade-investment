@@ -54,7 +54,7 @@ def test_reminder_30_and_7_days_before_the_end():
     assert keys(end - 31 * D) == [] and keys(end - 30 * D) == [f"four_year:{end}:30"]
     assert keys(end - 7 * D) == [f"four_year:{end}:7"] and keys(end) == []
     _, text, ts = alert_events(st, end - 20 * D)[0]
-    assert "20 hari lagi" in text and "Setting" in text and ts == end - 20 * D
+    assert "tinggal 20 hari" in text and "Setting" in text and ts == end - 20 * D
 
 
 def test_reminder_is_sent_once(sf):  # noqa: F811

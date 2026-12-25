@@ -155,4 +155,4 @@ def test_alert_max_leverage_and_size():
     assert max_leverage(100, 104) == 10 and max_leverage(100, 130) == 3   # short side too: 1/0.305
     wide = dict(_long(), sl=40833.0, entry=47625.0)
     text = _texts(alert_events(_state([wide])))[f"long:{T}"]
-    assert "Leverage maks 6x" in text and "rugi 1% saldo = posisi 7% saldo" in text
+    assert "Leverage maks: 6x" in text and "Ukuran posisi: 7% saldo" in text

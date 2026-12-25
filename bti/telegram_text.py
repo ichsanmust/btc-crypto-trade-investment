@@ -1,0 +1,26 @@
+"""Shared shape of the Telegram messages: bold title, blocks separated by a blank line, short note.
+Sent with parse_mode HTML, so any text that is not ours goes through escape()."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from html import escape
+
+WIB = timezone(timedelta(hours=7))
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
+PARSE_MODE = "HTML"
+NOTE = "<i>Info saja, bukan saran investasi.</i>"
+
+
+def bold(text: str) -> str:
+    return f"<b>{escape(text, quote=False)}</b>"
+
+
+def day(ts: int) -> str:
+    d = datetime.fromtimestamp(ts, WIB)
+    return f"{d.day} {MONTHS[d.month - 1]} {d.year}"
+
+
+def message(title: str, *blocks: list[str], sub: str | None = None) -> str:
+    """Block lines are HTML already; title and sub (the line right under the title) are plain text."""
+    head = bold(title) + (f"\n{escape(sub, quote=False)}" if sub else "")
+    return "\n\n".join([head, *("\n".join(b) for b in blocks), NOTE])

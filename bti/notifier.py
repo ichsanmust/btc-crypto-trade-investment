@@ -5,6 +5,8 @@ from typing import Callable
 
 import httpx
 
+from bti.telegram_text import PARSE_MODE
+
 log = logging.getLogger(__name__)
 # httpx logs full request URLs at INFO; the bot token lives in the URL path.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -18,7 +20,7 @@ class Notifier:
         self._http = http
 
     async def send(self, text: str) -> bool:
-        """True only when Telegram accepted the message."""
+        """text is Telegram HTML (see bti/telegram_text.py). True only when Telegram accepted the message."""
         try:
             token, chat_id = self._creds()
         except Exception:
@@ -27,7 +29,7 @@ class Notifier:
         if not token or not chat_id:
             return False
         url = f"{API}/bot{token}/sendMessage"
-        data = {"chat_id": chat_id, "text": text}
+        data = {"chat_id": chat_id, "text": text, "parse_mode": PARSE_MODE}
         try:
             if self._http is not None:
                 resp = await self._http.post(url, data=data)
