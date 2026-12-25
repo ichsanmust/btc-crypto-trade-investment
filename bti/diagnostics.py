@@ -5,10 +5,13 @@ from __future__ import annotations
 
 import httpx
 
+from bti.telegram_text import PARSE_MODE, bold
+
 TELEGRAM_API = "https://api.telegram.org"
 TIMEOUT_S = 30
 DETAIL_MAX = 200
-TEST_TEXT = "Tes koneksi dari BTC Crypto Trade and Investment: Telegram OK."
+TEST_TEXT = (bold("Telegram tersambung")
+             + "\n\nNotifikasi dari BTC Crypto Trade and Investment akan masuk ke chat ini.")
 
 
 def _scrub(text: str, *secrets: str) -> str:
@@ -32,7 +35,7 @@ async def check_telegram(token: str, chat_id: str, http: httpx.AsyncClient | Non
     if not token or not chat_id:
         return {"ok": False, "detail": "Token bot / chat id Telegram belum diisi di Setting."}
     url = f"{TELEGRAM_API}/bot{token}/sendMessage"
-    data = {"chat_id": chat_id, "text": TEST_TEXT}
+    data = {"chat_id": chat_id, "text": TEST_TEXT, "parse_mode": PARSE_MODE}
     try:
         if http is not None:
             resp = await http.post(url, data=data, timeout=TIMEOUT_S)

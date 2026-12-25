@@ -1,13 +1,10 @@
 """Telegram texts for the Cycle page signals (spec 2026-12-19-cycle-sinyal §Alert). Info only."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-
 from bti.cycle.detect import DCL_MIN_DAYS
 from bti.cycle.fouryear import days_left
+from bti.telegram_text import bold, day, message
 
-WIB = timezone(timedelta(hours=7))
-NOTE = "Info, bukan saran investasi. Bot tidak membuka posisi dari sinyal ini."
 MAINT = 0.005     # maintenance margin, rough: isolated liquidation ~ 1/L - MAINT from entry
 MAX_LEV = 10
 
@@ -18,10 +15,6 @@ def max_leverage(entry: float, sl: float) -> int:
     return max(1, min(MAX_LEV, int(1 / (dist + MAINT))))
 
 
-def _d(ts: int) -> str:
-    return datetime.fromtimestamp(ts, WIB).strftime("%d %b %Y")
-
-
 def _px(v: float) -> str:
     return f"{v:,.0f}"
 
@@ -29,33 +22,39 @@ def _px(v: float) -> str:
 def _new_text(s: dict) -> str:
     dist = abs(s["entry"] - s["sl"]) / s["entry"] * 100
     if s["side"] == "long":
-        head = "Cycle: sinyal LONG swing (DCL terkonfirmasi)"
-        out = f"Keluar: close hari ke-40 siklus ({_d(s['dcl_ts'] + DCL_MIN_DAYS * 86400)}) atau stop"
+        why = "DCL terkonfirmasi"
+        out = f"close hari ke-40 siklus ({day(s['dcl_ts'] + DCL_MIN_DAYS * 86400)})"
     else:
-        head = "Cycle: sinyal SHORT swing (DCL jebol di fase bear)"
-        out = "Keluar: saat DCL berikutnya terkonfirmasi atau stop"
+        why = "DCL jebol di fase bear"
+        out = "saat DCL berikutnya terkonfirmasi"
     size = 1 / dist * 100   # position as % of balance for a 1% loss at the stop
-    return "\n".join([head, f"Entry: {_px(s['entry'])} (close {_d(s['entry_ts'])})",
-                      f"Stop: {_px(s['sl'])} ({dist:.1f}% dari entry)", out,
-                      f"Leverage maks {max_leverage(s['entry'], s['sl'])}x (likuidasi isolated tetap di luar stop) · "
-                      f"ukuran: rugi 1% saldo = posisi {size:.0f}% saldo", NOTE])
+    return message(f"Sinyal {s['side'].upper()} swing",
+                   [f"Entry: {bold(_px(s['entry']))} (close {day(s['entry_ts'])})",
+                    f"Stop: {bold(_px(s['sl']))} ({dist:.1f}% dari entry)",
+                    f"Keluar: {out}, atau kena stop"],
+                   [f"Leverage maks: {max_leverage(s['entry'], s['sl'])}x",
+                    f"Ukuran posisi: {size:.0f}% saldo (rugi 1% saldo kalau kena stop)"], sub=why)
+
+
+REASONS = {"stop": "kena stop", "DCL berikutnya": "DCL berikutnya terkonfirmasi"}
 
 
 def _exit_text(s: dict) -> str:
     pct = (s["exit"] / s["entry"] - 1) * 100 * (1 if s["side"] == "long" else -1)
-    return "\n".join([f"Cycle: {s['side'].upper()} {_d(s['entry_ts'])} selesai ({s['reason']})",
-                      f"Entry {_px(s['entry'])} → keluar {_px(s['exit'])} ({_d(s['exit_ts'])})",
-                      f"Hasil: {s['r']:+.2f}R ({pct:+.1f}%)", NOTE])
+    return message(f"{s['side'].upper()} selesai: {s['r']:+.2f}R ({pct:+.1f}%)",
+                   [f"Entry: {_px(s['entry'])} ({day(s['entry_ts'])})",
+                    f"Keluar: {_px(s['exit'])} ({day(s['exit_ts'])})"],
+                   sub=f"Alasan: {REASONS.get(s['reason'], s['reason'])}")
 
 
 def _zone_text(z: dict) -> str:
     if z["kind"] == "jendela WCL":
-        why = f"jendela WCL berikutnya {_d(z['start'])} – {_d(z['end'])}"
+        why = f"Jendela WCL berikutnya, {day(z['start'])} sampai {day(z['end'])}"
     else:
-        why = "hari ke-40 siklus DCL tanpa DCL baru"
-    return "\n".join([f"Cycle: masuk zona waspada ({why}) sejak {_d(z['start'])}",
-                      "Data lama: peluang turun lebih besar di zona ini. Tidak ada sinyal long baru sampai DCL berikutnya terkonfirmasi.",
-                      NOTE])
+        why = f"Hari ke-40 siklus tanpa DCL baru, sejak {day(z['start'])}"
+    return message("Masuk zona waspada",
+                   ["Di data lama, peluang turun lebih besar di zona ini. "
+                    "Sinyal long baru menunggu DCL berikutnya."], sub=why)
 
 
 REMIND_DAYS = (7, 30)   # before the 4-year window ends
@@ -63,10 +62,11 @@ REMIND_DAYS = (7, 30)   # before the 4-year window ends
 
 def _low_text(state: dict, left: int) -> str:
     c, end = state.get("four_year_candidate"), state["windows"]["four_year"]["end"]
-    best = f"Low terendah sejak jendela mulai: {_px(c['low'])} ({_d(c['ts'])})" if c else "Belum ada data di jendela ini"
-    return "\n".join([f"Cycle: jendela 4-year low berakhir {_d(end)} ({left} hari lagi)", best,
-                      "Kalau low-nya sudah jelas, masukkan di halaman Setting. Tanpa itu, setelah jendela berakhir fase "
-                      "menjadi belum diketahui dan sinyal short baru berhenti.", NOTE])
+    best = f"{_px(c['low'])} ({day(c['ts'])})" if c else "belum ada data"
+    return message(f"Jendela 4-year low tinggal {left} hari",
+                   [f"Berakhir: {day(end)}", f"Low terendah: {best}"],
+                   ["Kalau low-nya sudah jelas, isi di halaman Setting. Kalau tidak, fase jadi belum diketahui "
+                    "dan sinyal short baru berhenti."])
 
 
 def alert_events(state: dict, now: int | None = None) -> list[tuple[str, str, int]]:

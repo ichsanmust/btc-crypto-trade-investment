@@ -15,9 +15,9 @@ from bti.models import SpotPlanLevel, SpotTransaction
 from bti.settings_store import load_settings
 from bti.spot import plan, store
 from bti.spot.lots import open_buys
+from bti.telegram_text import bold, message
 
 log = logging.getLogger(__name__)
-NOTE = "Info, bukan saran investasi. Aplikasi tidak memasang order."
 
 
 def _rp(v: float) -> str:
@@ -25,17 +25,19 @@ def _rp(v: float) -> str:
 
 
 def target_text(lot: dict, live: float) -> str:
-    return "\n".join([f"Spot: target jual BUY #{lot['id']} tersentuh",
-                      f"Harga {_rp(live)} · target {_rp(lot['target_idr'])}",
-                      f"Sisa {lot['left']:.8f} BTC, dibeli di {_rp(lot['price_idr'])}",
-                      f"Perkiraan hasil bersih kalau dijual sekarang: {lot['pnl_idr']:+,.0f} rupiah "
-                      f"({lot['pnl_pct']:+.2f}%), setelah fee", NOTE])
+    sign = "-" if lot["pnl_idr"] < 0 else "+"
+    pnl = f"{sign}{_rp(abs(lot['pnl_idr']))} ({lot['pnl_pct']:+.2f}%)"
+    return message(f"Target jual tersentuh · BUY #{lot['id']}",
+                   [f"Harga sekarang: {bold(_rp(live))}", f"Target: {_rp(lot['target_idr'])}",
+                    f"Harga beli: {_rp(lot['price_idr'])}", f"Sisa: {lot['left']:.8f} BTC"],
+                   [f"Kalau dijual sekarang: {bold(pnl)} setelah fee"])
 
 
 def level_text(lv: dict, view: dict) -> str:
-    left = f"Sisa dana rencana {_rp(view['left_idr'])}" if view["left_idr"] is not None else "Total dana belum diisi"
-    return "\n".join([f"Spot: harga menyentuh level rencana DCA {_rp(lv['price_idr'])}",
-                      f"Harga {_rp(view['live_idr'])} · rencana beli {_rp(lv['amount_idr'])}", left, NOTE])
+    left = _rp(view["left_idr"]) if view["left_idr"] is not None else "total dana belum diisi"
+    return message(f"Harga masuk level DCA {_rp(lv['price_idr'])}",
+                   [f"Harga sekarang: {bold(_rp(view['live_idr']))}", f"Rencana beli: {_rp(lv['amount_idr'])}",
+                    f"Sisa dana rencana: {left}"])
 
 
 MAX_PRICE_AGE = 120   # seconds; during an Indodax outage no alert is better than one on an old price
