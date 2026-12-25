@@ -44,15 +44,6 @@ Telegram tidak diisi di `.env`: isi token bot dan chat id di halaman **Setting**
 
 `DATABASE_URL` di `.env` wajib diisi dengan URL MySQL (`mysql+pymysql://...`, contoh di `.env.example`). Tanpa itu, atau dengan URL database lain, aplikasi berhenti saat start dengan pesan yang menjelaskan isinya.
 
-## Memindahkan transaksi Spot dari scanner
-
-Transaksi BTCIDR yang sudah dicatat di mexc-ai-setup-scanner bisa disalin sekali ke database aplikasi ini (database scanner hanya dibaca):
-
-```bash
-.venv/bin/python scripts/import_spot_from_scanner.py          # lihat rencana
-.venv/bin/python scripts/import_spot_from_scanner.py --apply  # salin
-```
-
 ## Deploy
 
 - Lokal di macOS (manual atau layanan launchd): [`docs/deploy-local.md`](docs/deploy-local.md)

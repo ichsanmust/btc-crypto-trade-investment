@@ -32,7 +32,7 @@ git log --oneline -- bot/cycle/detect.py
 - `6bda6b4` Halaman Setting: chat id Telegram tidak lagi ditampilkan atau dikirim ke browser, hanya info tersimpan. Kolom kosong berarti tidak diubah; menghapus lewat saklar "Hapus chat id tersimpan", sama seperti token. Deploy: lokal sejak 2026-12-25; VPS belum
 
 ### Dokumen
-- Panduan VPS dan lokal: port btc-ai-bot dibetulkan dari 8000 menjadi 8001, sama di Mac dan VPS (MEXC AI Setup Scanner dipensiunkan). Pengecekan bot lama sekarang membaca port dari service-nya. Detail: [`deploy-vps-existing.md`](deploy-vps-existing.md)
+- Panduan VPS dan lokal: port btc-ai-bot dibetulkan dari 8000 menjadi 8001, sama di Mac dan VPS. Pengecekan bot lama sekarang membaca port dari service-nya. Detail: [`deploy-vps-existing.md`](deploy-vps-existing.md)
 
 ## 2026-12-24
 
