@@ -243,6 +243,16 @@ function candleTime(ts) {
   return ts >= t + (STEP[st.tf] || 86400) * 2 && lo === cs.length - 1 ? null : t;
 }
 
+// How much of these BUYs is sold through paired SELLs: "sold", "part" or "" (none). Under 5e-9 BTC left
+// counts as sold, like SAT in bti/spot/lots.py.
+function soldState(txs) {
+  const left = (x) => (x.pair_left == null ? x.quantity : x.pair_left);
+  if (txs.every((x) => left(x) < 5e-9)) return "sold";
+  return txs.some((x) => x.quantity - left(x) >= 5e-9) ? "part" : "";
+}
+
+const SOLD_TEXT = { sold: "sudah dijual", part: "dijual sebagian" };
+
 function buildRings() {
   const host = $("rings");
   host.replaceChildren();
@@ -260,8 +270,10 @@ function buildRings() {
   for (const g of by.values()) {
     const sum = g.txs.reduce((a, x) => a + x.price_idr, 0) / g.txs.length;
     g.price = st.quote === "USDT" ? sum / rate : sum;
-    g.node = el("button", { type: "button", class: `chart-dot ${g.side === "BUY" ? "dot-entry" : "dot-manage"}`,
-      "aria-label": `${g.side} ${g.txs.length} transaksi, ${fmtDT(g.txs[0].executed_ts)}` });
+    const sold = g.side === "BUY" ? soldState(g.txs) : "";
+    g.node = el("button", { type: "button",
+      class: `chart-dot ${g.side === "BUY" ? "dot-entry" : "dot-manage"}${sold ? ` dot-${sold}` : ""}`,
+      "aria-label": `${g.side} ${g.txs.length} transaksi${sold ? ` (${SOLD_TEXT[sold]})` : ""}, ${fmtDT(g.txs[0].executed_ts)}` });
     g.node.addEventListener("mouseenter", () => { if (!st.pinned) showTip(g); });
     g.node.addEventListener("focus", () => { if (!st.pinned) showTip(g); });
     g.node.addEventListener("mouseleave", () => { if (!st.pinned) hideTip(); });
@@ -306,6 +318,7 @@ function positionRings() {
 function tipBody(g) {
   const out = [];
   for (const tx of g.txs) {
+    const sold = tx.side === "BUY" ? soldState([tx]) : "";
     out.push(el("div", { class: "spot-tip-tx" },
       el("div", { class: "tip-head" }, el("span", { class: `tip-who ${tx.side === "BUY" ? "buy" : "sell"}`, text: `${tx.side} #${tx.id}` }),
         el("span", { class: "tip-time num", text: `${fmtDT(tx.executed_ts)} WIB` })),
@@ -313,6 +326,8 @@ function tipBody(g) {
         `Harga ${rp(tx.price_idr)} · ${btc(tx.quantity)} BTC · nominal ${rp(tx.total_idr)} · fee ${rp(tx.fee_idr)}`
         + (st.quote === "USDT" && st.chart.usdt_idr ? ` · ≈ ${fmtNum(tx.price_idr / st.chart.usdt_idr, 2)} USDT/BTC` : "")
         + (tx.notes ? ` · ${tx.notes}` : "")),
+      sold ? el("div", { class: "tip-body" }, el("b", { text: sold === "sold" ? "Sudah dijual semua" : "Dijual sebagian" }),
+        sold === "part" ? ` · sisa ${btc(tx.pair_left)} BTC` : "") : null,
       tx.pair ? el("div", { class: "tip-body" }, "Profit pasangan ",
         el("b", { class: `spot-pnl ${sign(tx.pair.profit_idr)}`, text: `${rpSigned(tx.pair.profit_idr)} (${pct(tx.pair.profit_pct)})` }),
         ` · ${pairText(tx.pair)}`) : null));
