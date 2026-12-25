@@ -63,7 +63,7 @@ Transaksi BTCIDR yang sudah dicatat di mexc-ai-setup-scanner bisa disalin sekali
 
 Contoh file: [`deploy/btc-trade-investment.service`](deploy/btc-trade-investment.service) dan [`deploy/Caddyfile.example`](deploy/Caddyfile.example).
 
-Port 8002 adalah port default aplikasi ini. Jangan memakai port 8001 atau 8003 (dipakai btc-ai-bot dan MEXC AI Setup Scanner).
+Port 8002 adalah port default aplikasi ini. Port ini sama di Mac dan VPS. Jangan memakai port 8001 (dipakai btc-ai-bot).
 
 ## Test
 
