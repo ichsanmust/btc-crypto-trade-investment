@@ -71,3 +71,15 @@ def test_spot_page_keeps_every_function_after_the_simplification():
     for label in ("Modal aktif", "Total buy", "Total sell", "Realized PNL", "Realized PNL jual beli pendek",
                   "Nilai sekarang", "Floating PNL", "Harga rata-rata beli", "Total PNL"):
         assert f'tile("{label}"' in js, label
+
+
+def test_spot_chart_marks_buys_that_are_sold():
+    html = (STATIC / "spot.html").read_text()
+    js = (STATIC / "spot.js").read_text()
+    css = (STATIC / "app.css").read_text()
+    assert "Beli, sudah dijual" in html and "Beli, dijual sebagian" in html
+    assert "soldState(g.txs)" in js and "x.pair_left" in js
+    for cls in ("sold", "part"):
+        rule = re.search(rf"\.dot-entry\.dot-{cls} \{{(.*?)\}}", css).group(1)
+        assert "--accent" in rule and "--manage" in rule
+        assert f"leg-dot dot-entry dot-{cls}" in html

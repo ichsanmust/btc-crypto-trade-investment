@@ -331,6 +331,9 @@ html, .feed, .scroll {
 .leg-dot.dot-manage { border-color: var(--manage); }
 .leg-dot.dot-exit-up { border-color: var(--up); }
 .leg-dot.dot-exit-down { border-color: var(--down); }
+/* Spot BUY already paired with a SELL: half the ring in the SELL colour, a quarter when only part is sold */
+.dot-entry.dot-sold { border-color: var(--accent) var(--accent) var(--manage) var(--manage); }
+.dot-entry.dot-part { border-color: var(--accent) var(--accent) var(--manage) var(--accent); }
 
 .chart-tip {
   position: absolute; z-index: 6; pointer-events: none;
