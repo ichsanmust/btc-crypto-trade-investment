@@ -1,5 +1,6 @@
 // Setting: Telegram bot token + chat id, Cycle Telegram alert switch, Telegram test, password change.
 import { api, busy, connectWs, el, initShell } from "/static/shell.js";
+import { infoIcon } from "/static/info.js";
 
 const $ = (id) => document.getElementById(id);
 const view = { saved: null };
@@ -21,6 +22,10 @@ function showFieldError(form, detail) {
   return true;
 }
 
+function labelRow(id, label, info) {
+  return el("div", { class: "label-row" }, el("label", { for: id, text: label }), infoIcon(label, info));
+}
+
 // ---- Telegram settings ----------------------------------------------------------------
 function renderSettings(s) {
   const token = el("input", { id: "s-telegram_bot_token", name: "telegram_bot_token", type: "password",
@@ -35,20 +40,24 @@ function renderSettings(s) {
   const spot = el("input", { id: "s-spot_alert_telegram", name: "spot_alert_telegram", type: "checkbox", checked: s.spot_alert_telegram });
   $("settings-fields").replaceChildren(
     el("div", { class: "field" },
-      el("label", { for: token.id, text: "Token bot Telegram" }), token,
+      labelRow(token.id, "Token bot Telegram", "Kunci bot Telegram yang mengirim alert. Buat bot lewat @BotFather, lalu salin token yang diberikan ke sini. Jangan bagikan token ini: siapa pun yang punya bisa memakai bot-mu."), token,
       el("span", { class: "hint", text: s.telegram_bot_token_set ? `Token tersimpan, berakhiran ${s.telegram_bot_token_hint}. Tidak pernah ditampilkan utuh.` : "Belum ada token. Buat bot lewat @BotFather." }),
       el("p", { class: "error", "data-error": "telegram_bot_token" })),
-    el("label", { class: "check", for: clear.id }, clear, el("span", { text: "Hapus token tersimpan" })),
+    el("label", { class: "check", for: clear.id }, clear, el("span", { text: "Hapus token tersimpan" }),
+      infoIcon("Hapus token tersimpan", "Aktifkan lalu tekan Simpan untuk menghapus token yang tersimpan. Alert Telegram berhenti sampai token diisi lagi.")),
     el("div", { class: "field" },
-      el("label", { for: chat.id, text: "Chat id Telegram" }), chat,
+      labelRow(chat.id, "Chat id Telegram", "Tujuan pengiriman alert: chat pribadi, grup, atau channel. Isi angka (id grup diawali tanda minus) atau @nama_channel. Untuk chat pribadi, kirim /start ke bot dulu; untuk grup atau channel, masukkan bot ke sana dulu."), chat,
       el("span", { class: "hint", text: s.telegram_chat_id_set ? "Chat id tersimpan. Isi hanya kalau mau diganti." : "Belum ada chat id." }),
       el("p", { class: "error", "data-error": "telegram_chat_id" })),
-    el("label", { class: "check", for: clearChat.id }, clearChat, el("span", { text: "Hapus chat id tersimpan" })),
+    el("label", { class: "check", for: clearChat.id }, clearChat, el("span", { text: "Hapus chat id tersimpan" }),
+      infoIcon("Hapus chat id tersimpan", "Aktifkan lalu tekan Simpan untuk menghapus chat id yang tersimpan. Alert Telegram berhenti sampai chat id diisi lagi.")),
     el("label", { class: "check", for: alert.id }, alert,
-      el("span", {}, "Alert Telegram halaman Cycle ", el("span", { class: "muted", text: "· sinyal long/short, keluar posisi, zona waspada, pengingat 4-year low (info saja)" }))),
+      el("span", {}, "Alert Telegram halaman Cycle ", el("span", { class: "muted", text: "· sinyal long/short, keluar posisi, zona waspada, pengingat 4-year low (info saja)" })),
+      infoIcon("Alert Telegram halaman Cycle", "Saklar untuk kiriman Telegram dari halaman Cycle. Kalau dimatikan, sinyal tetap tampil di halaman Cycle. Sinyal yang muncul selama saklar mati tidak dikirim susulan saat dinyalakan lagi.")),
     el("p", { class: "error", "data-error": "cycle_alert_telegram" }),
     el("label", { class: "check", for: spot.id }, spot,
-      el("span", {}, "Alert Telegram halaman Spot ", el("span", { class: "muted", text: "· target jual BUY dan level rencana DCA tersentuh (info saja, dicek tiap 30 detik selama aplikasi hidup)" }))),
+      el("span", {}, "Alert Telegram halaman Spot ", el("span", { class: "muted", text: "· target jual BUY dan level rencana DCA tersentuh (info saja, dicek tiap 30 detik selama aplikasi hidup)" })),
+      infoIcon("Alert Telegram halaman Spot", "Saklar untuk kiriman Telegram dari halaman Spot. Setiap target jual dan level DCA dikirim satu kali. Target atau level yang sedang tersentuh saat saklar dinyalakan langsung dikirim. Aplikasi tidak membeli atau menjual apa pun.")),
     el("p", { class: "error", "data-error": "spot_alert_telegram" }));
   $("settings-save").disabled = false;
 }
@@ -171,6 +180,11 @@ function saveLow(ev) {
 
 async function loadLows() {
   try { renderLows(await api("/api/cycle/four-year")); } catch (e) { $("low-list").replaceChildren(el("div", { class: "error", text: e.message })); }
+}
+
+// ---- info icons of the fields written in settings.html ------------------------------------------
+for (const row of document.querySelectorAll(".label-row[data-info]")) {
+  row.append(infoIcon(row.querySelector("label").textContent, row.dataset.info));
 }
 
 // ---- wiring ----------------------------------------------------------------------------------
