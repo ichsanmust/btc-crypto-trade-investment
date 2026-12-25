@@ -282,6 +282,8 @@ Harus: health aplikasi `"status":"ok"` dengan `db` = true; alamat publik `200`; 
 ## Tahap 7: Update dari Git
 
 ```bash
+(
+set -e   # berhenti di perintah pertama yang gagal
 cd /opt/btc-trade-investment
 sudo -u btcti git status --short        # harus kosong
 sudo -u btcti git rev-parse --short HEAD   # catat: versi untuk rollback
@@ -292,9 +294,10 @@ sudo -u btcti .venv/bin/python scripts/db.py status
 sudo -u btcti .venv/bin/python scripts/db.py apply
 sudo systemctl restart btc-trade-investment
 sleep 8; curl -s http://127.0.0.1:8002/api/health; echo
+)
 ```
 
-Jalankan satu per satu dan berhenti bila ada yang gagal. `db.py apply` menjalankan file baru di `database/update/` (lihat [`database/README.md`](../database/README.md)); migrasi yang belum jalan juga otomatis dijalankan saat aplikasi start. Prompt siap pakai untuk agent: [`prompt-agent-vps.md`](prompt-agent-vps.md).
+Blok ini berhenti sendiri di perintah pertama yang gagal. Bila hasil health tidak muncul di akhir, update belum selesai: laporkan pesan terakhirnya dan jangan melanjutkan. `db.py apply` menjalankan file baru di `database/update/` (lihat [`database/README.md`](../database/README.md)); migrasi yang belum jalan juga otomatis dijalankan saat aplikasi start. Prompt siap pakai untuk agent: [`prompt-agent-vps.md`](prompt-agent-vps.md).
 
 Hanya service `btc-trade-investment` yang direstart. Sebelum dan sesudah update, jalankan **cek kesehatan semua app** dari [Peta aplikasi di VPS](#peta-aplikasi-di-vps-saling-melindungi); hasil dua app lain harus sama.
 

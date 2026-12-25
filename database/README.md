@@ -18,6 +18,15 @@
 
 Jalankan lagi tepat sebelum deploy pertama supaya isinya terbaru. Setelah VPS dipakai, data VPS yang utama: jangan mengimpor `_full` lagi ke sana, karena file itu menghapus tabel yang ada.
 
+## Mengembalikan backup
+
+```bash
+.venv/bin/python scripts/db.py restore data/backups/<file>_full.sql.gz         # hanya menampilkan rencana
+.venv/bin/python scripts/db.py restore data/backups/<file>_full.sql.gz --yes   # aplikasi harus mati
+```
+
+Isi database sekarang disimpan dulu di `data/backups/`. Detail: [deploy-local.md](../docs/deploy-local.md), Tahap 11.
+
 ## Mencatat perubahan
 
 Wajib setelah aplikasi berjalan di VPS. Selama masih di lokal, file di `update/` tidak perlu dibuat: hasil perubahannya sudah ikut di backup penuh yang dipakai untuk pemasangan pertama. Perubahan struktur tetap butuh migrasi Alembic. File update sebelum VPS (23 Des 2026) sudah dihapus dan masih ada di riwayat git.

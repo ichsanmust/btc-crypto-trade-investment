@@ -223,19 +223,29 @@ Lalu restart aplikasi: cara A Ctrl+C dan jalankan lagi; cara B `scripts/local.sh
 
 ## Tahap 11: Backup (opsional)
 
-File kredensial khusus (password tidak muncul di command line):
-
 ```bash
-PW=$(grep ^DATABASE_URL= .env | sed -E 's#.*://[^:]+:([^@]+)@.*#\1#')
-( umask 077; printf '[client]\nuser=btc_ti_user\npassword=%s\nhost=127.0.0.1\n' "$PW" > ~/.btc-ti-backup.cnf )
-unset PW
-mkdir -p ~/btc-trade-investment-backup
-DUMP=$(command -v mysqldump || echo /usr/local/mysql/bin/mysqldump)
-"$DUMP" --defaults-extra-file=$HOME/.btc-ti-backup.cnf --single-transaction --no-tablespaces btc_trade_investment | gzip > ~/btc-trade-investment-backup/btc_trade_investment_$(date +%F).sql.gz
-ls -lh ~/btc-trade-investment-backup | tail -n 3
+.venv/bin/python scripts/db.py backup --full-only --out data/backups
 ```
 
-Restore: `gunzip -c file.sql.gz | mysql -u root -p btc_trade_investment`.
+Hasilnya `data/backups/<waktu>_full.sql.gz` (hanya bisa dibaca pemilik, tidak masuk git). Isinya rahasia: token Telegram, hash password, dan transaksi. Sesi login tidak ikut.
+
+### Mengembalikan backup
+
+Restore **mengganti seluruh isi database** app ini dengan isi file. Transaksi Spot kembali ke keadaan saat backup dibuat. Matikan aplikasi dulu, lalu lihat rencananya (belum mengubah apa pun):
+
+```bash
+.venv/bin/python scripts/db.py restore data/backups/<file>_full.sql.gz
+```
+
+Bila nama database dan filenya benar, jalankan dengan `--yes`:
+
+```bash
+.venv/bin/python scripts/db.py restore data/backups/<file>_full.sql.gz --yes
+```
+
+Database diambil dari `.env`. Isi sekarang disimpan dulu di `data/backups/<waktu>_sebelum_restore_full.sql.gz`, dan backup dari versi lama langsung dimigrasikan. Perintah ini berhenti tanpa mengubah apa pun bila aplikasi masih jalan, file bukan backup app ini, atau database berisi tabel app lain. Setelahnya login ulang.
+
+Jangan mengimpor file langsung dengan `mysql` ke database yang sudah dipakai: tabel yang lebih baru dari backup tertinggal, dan aplikasi gagal start.
 
 ---
 
