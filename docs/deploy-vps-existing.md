@@ -192,7 +192,7 @@ Cek tanpa membuka rahasia:
 
 ```bash
 sudo grep -oE '^[A-Z_]+=' /opt/btc-trade-investment/.env | tr '\n' ' '; echo
-sudo -u btcti .venv/bin/python -c "from sqlalchemy import create_engine, inspect; from bti.config import get_env; print(sorted(inspect(create_engine(get_env().database_url)).get_table_names()))"
+cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -c "from sqlalchemy import create_engine, inspect; from bti.config import get_env; print(sorted(inspect(create_engine(get_env().database_url)).get_table_names()))"
 ```
 
 Telegram tidak diisi di `.env`. Setelah aplikasi jalan, pemilik mengisinya di halaman **Setting** (token bot dan chat id, lalu Tes koneksi).
@@ -219,7 +219,7 @@ Port diambil dari `APP_PORT` di `.env`, jadi file service tidak perlu diubah. `d
 Password diketik secara interaktif dan tidak boleh lewat agent. Pemilik menjalankan sendiri di sesi SSH:
 
 ```bash
-sudo -u btcti /opt/btc-trade-investment/.venv/bin/python -m bti.cli set-password --username admin
+cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -m bti.cli set-password --username admin
 ```
 
 Agent cukup mengecek user sudah ada:
