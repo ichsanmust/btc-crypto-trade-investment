@@ -31,6 +31,9 @@ git log --oneline -- bot/cycle/detect.py
 - `2a285f6` Chart Spot: bulatan BUY yang sudah dipasangkan dengan SELL berwarna setengah biru setengah kuning, dan seperempat kuning kalau baru dijual sebagian. Keterangan bulatan menulis "Sudah dijual semua" atau "Dijual sebagian" dengan sisa BTC-nya. Deploy: lokal sejak 2026-12-25; VPS belum
 - `6bda6b4` Halaman Setting: chat id Telegram tidak lagi ditampilkan atau dikirim ke browser, hanya info tersimpan. Kolom kosong berarti tidak diubah; menghapus lewat saklar "Hapus chat id tersimpan", sama seperti token. Deploy: lokal sejak 2026-12-25; VPS belum
 
+### Dokumen
+- Panduan VPS dan lokal: port btc-ai-bot dibetulkan dari 8000 menjadi 8001 (atau 8003 di VPS bersama MEXC AI Setup Scanner). Pengecekan bot lama sekarang membaca port dari service-nya. Detail: [`deploy-vps-existing.md`](deploy-vps-existing.md)
+
 ## 2026-12-24
 
 ### Perbaikan bug

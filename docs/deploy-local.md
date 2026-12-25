@@ -19,7 +19,7 @@ Aplikasi ini hanya menampilkan informasi (halaman Cycle, sinyal, dan alert Teleg
 2. **Langkah yang dijalankan pemilik** (butuh password yang diketik): Tahap 4 (`scripts/local.sh db`, password root MySQL) dan Tahap 5 (`set-password`). Agent menyiapkan perintahnya, misalnya di tab terminal, lalu menunggu pemilik selesai; setelah itu agent memverifikasi.
 3. **Jangan memakai perintah yang tidak pernah selesai** (`scripts/local.sh logs`, `tail -f`) untuk dirimu sendiri; pakai `tail -n 50 data/logs/app.log`.
 4. Memasang layanan launchd (Tahap 6B) menulis file di `~/Library/LaunchAgents` dan menjalankan aplikasi otomatis setiap login: **tanyakan pemilik dulu** apakah ingin cara A (manual) atau B (layanan).
-5. Hanya **satu** aplikasi ini yang boleh jalan, di port **8002**. Port **8000** (btc-ai-bot) dan **8001** (project lain) **jangan disentuh**.
+5. Hanya **satu** aplikasi ini yang boleh jalan, di port **8002**. Port **8001** (btc-ai-bot) **jangan disentuh**.
 6. `scripts/seed_dev.py` hanya untuk database lokal `btc_trade_investment`.
 
 **Tanyakan ke pemilik:** cara jalan A atau B (Tahap 6), dan username login (misalnya `admin`).
@@ -249,7 +249,7 @@ Restore: `gunzip -c file.sql.gz | mysql -u root -p btc_trade_investment`.
 | `status` menunjukkan `last exit code` ≠ 0 dan aplikasi terus restart (cara B) | `tail -n 100 data/logs/app.log`; biasanya MySQL mati atau `DATABASE_URL` salah |
 | `Can't connect to MySQL server on '127.0.0.1'` | start MySQL (Tahap 0), lalu restart aplikasi |
 | `Access denied for user 'btc_ti_user'` | jalankan lagi `scripts/local.sh db` |
-| `address already in use` port 8002 | ada aplikasi lain di port itu (manual atau layanan); hentikan salah satunya. Jangan ubah port ke 8000 atau 8001 |
+| `address already in use` port 8002 | ada aplikasi lain di port itu (manual atau layanan); hentikan salah satunya. Jangan ubah port ke 8001 |
 | Tidak bisa login, "belum ada user login" di log | Tahap 5 |
 | Tes Telegram gagal | cek token dan chat id di halaman Setting; pastikan bot sudah dibuka dan chat id benar |
 | Alert Telegram Cycle tidak datang | saklar alert di Setting harus menyala; alert hanya kirim kejadian baru, restart tidak mengirim ulang kejadian lama |

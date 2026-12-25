@@ -1,11 +1,11 @@
 # Panduan Deploy ke VPS yang Sudah Menjalankan App Lain: BTC Crypto Trade and Investment
 
-Untuk VPS yang **sudah** menjalankan btc-ai-bot (Caddy + MySQL + systemd, port 8000). BTC Crypto Trade and Investment dipasang **berdampingan**, tanpa mengganggu bot lama:
+Untuk VPS yang **sudah** menjalankan btc-ai-bot (Caddy + MySQL + systemd, port 8001 atau 8003). BTC Crypto Trade and Investment dipasang **berdampingan**, tanpa mengganggu bot lama:
 
 | | Bot lama (sudah ada, jangan disentuh) | BTC Crypto Trade and Investment (baru) |
 |---|---|---|
-| Alamat | `https://btc.<IP_VPS>.sslip.io` | `https://ti.<IP_VPS>.sslip.io` |
-| Port lokal | `127.0.0.1:8000` | `127.0.0.1:8002` |
+| Alamat | `https://btc.<IP_VPS>.sslip.io`, atau `https://<IP_VPS>.sslip.io` bila bot dipasang sebagai aplikasi pertama | `https://ti.<IP_VPS>.sslip.io` |
+| Port lokal | `127.0.0.1:8001`, atau `8003` bila VPS juga menjalankan MEXC AI Setup Scanner | `127.0.0.1:8002` |
 | Folder | `/opt/btc-ai-bot` | `/opt/btc-trade-investment` |
 | User Linux | `btcbot` | `btcti` |
 | Service | `btc-ai-bot` | `btc-trade-investment` |
@@ -48,8 +48,9 @@ Tidak mengubah apa pun. Catat hasilnya dan laporkan ke pemilik.
 lsb_release -ds; python3 --version
 free -h; df -h /
 systemctl is-active btc-ai-bot caddy mysql
-sudo ss -ltnp | grep -E ':(8000|8001|8002|3306|80|443)\b'
-curl -s -o /dev/null -w "bot lama lokal: %{http_code}\n" http://127.0.0.1:8000/api/health
+sudo ss -ltnp | grep -E ':(8001|8002|8003|3306|80|443)\b'
+BOT_PORT="$(sudo ss -ltnp | grep "pid=$(systemctl show -p MainPID --value btc-ai-bot)," | grep -oE '127\.0\.0\.1:[0-9]+' | head -1 | cut -d: -f2)"
+curl -s -o /dev/null -w "bot lama lokal (port ${BOT_PORT}): %{http_code}\n" "http://127.0.0.1:${BOT_PORT}/api/health"
 curl -s -o /dev/null -w "bot lama publik: %{http_code}\n" https://btc.<IP_VPS>.sslip.io/login
 sudo cat /etc/caddy/Caddyfile
 sudo ufw status
@@ -60,12 +61,12 @@ id btcti 2>/dev/null; ls -d /opt/btc-trade-investment 2>/dev/null
 sudo mysql -e "SHOW DATABASES LIKE 'btc_trade_investment'; SELECT user,host FROM mysql.user WHERE user='btc_ti_user';"
 ```
 
-Ganti `<IP_VPS>` dengan IP publik VPS sebelum menjalankan perintah ini.
+Ganti `<IP_VPS>` dengan IP publik VPS sebelum menjalankan perintah ini, dan alamat publik bot lama sesuai yang tertulis di Caddyfile (di sini dan di Tahap 6).
 
 **STOP dan tanyakan pemilik bila:**
 
 - `python3 --version` < 3.11 (mis. Ubuntu 22.04 bawaan 3.10): usulkan Python 3.12 dari PPA deadsnakes (`sudo add-apt-repository ppa:deadsnakes/ppa && sudo apt install -y python3.12 python3.12-venv`), tunggu persetujuan, lalu pakai `python3.12 -m venv .venv` di Tahap 2. Python sistem jangan diganti (bot lama memakainya).
-- Port **8002** sudah dipakai proses lain → pilih port kosong lain (jangan 8000 atau 8001), lalu pakai port itu di `APP_PORT` (Tahap 2) dan di blok Caddy (Tahap 5).
+- Port **8002** sudah dipakai proses lain → pilih port kosong lain (jangan 8001 atau 8003), lalu pakai port itu di `APP_PORT` (Tahap 2) dan di blok Caddy (Tahap 5).
 - `btc-ai-bot`, `caddy`, atau `mysql` tidak `active`, atau bot lama tidak menjawab: jangan lanjut; masalah bot lama bukan bagian tugas ini.
 - `/etc/caddy/Caddyfile` sudah punya blok `ti.<IP_VPS>.sslip.io`, atau user `btcti` / folder `/opt/btc-trade-investment` / database `btc_trade_investment` sudah ada (instalasi sebelumnya): tanyakan apakah dilanjutkan atau dibersihkan dulu.
 - `data-api.binance.vision` atau `indodax.com` bukan 200: harga, chart Cycle, atau halaman Spot tidak terisi (Indodax bisa memblokir IP datacenter). Laporkan ke pemilik.
@@ -230,7 +231,8 @@ Caddy meneruskan header `Host` dan WebSocket (`/ws`) otomatis. Sertifikat subdom
 ```bash
 curl -s http://127.0.0.1:8002/api/health; echo
 curl -s -o /dev/null -w "aplikasi publik: %{http_code}\n" https://ti.<IP_VPS>.sslip.io/login
-curl -s -o /dev/null -w "bot lama lokal: %{http_code}\n" http://127.0.0.1:8000/api/health
+BOT_PORT="$(sudo ss -ltnp | grep "pid=$(systemctl show -p MainPID --value btc-ai-bot)," | grep -oE '127\.0\.0\.1:[0-9]+' | head -1 | cut -d: -f2)"
+curl -s -o /dev/null -w "bot lama lokal (port ${BOT_PORT}): %{http_code}\n" "http://127.0.0.1:${BOT_PORT}/api/health"
 curl -s -o /dev/null -w "bot lama publik: %{http_code}\n" https://btc.<IP_VPS>.sslip.io/login
 curl -s -o /dev/null -w "binance: %{http_code}\n" https://data-api.binance.vision/api/v3/ping
 sudo journalctl -u btc-trade-investment -n 50 --no-pager
@@ -316,7 +318,7 @@ Lewati bila `swapon --show` sudah menampilkan swap.
 | `caddy validate` gagal setelah menambah blok | salah ketik di blok baru | kembalikan backup Caddyfile, perbaiki, validate lagi; jangan reload sebelum valid |
 | Bot lama ikut tidak bisa diakses | Caddyfile rusak / Caddy di-restart | kembalikan backup Caddyfile, `sudo systemctl reload caddy`; cek `journalctl -u caddy` |
 | `502 Bad Gateway` di alamat aplikasi | aplikasi tidak jalan / port beda dengan blok Caddy | `systemctl status btc-trade-investment`; samakan `APP_PORT` di `.env` dengan `reverse_proxy` |
-| `address already in use` di log | port 8002 dipakai proses lain | pilih port lain (bukan 8000/8001) di `.env` dan blok Caddy, restart aplikasi, reload Caddy |
+| `address already in use` di log | port 8002 dipakai proses lain | pilih port lain (bukan 8001/8003) di `.env` dan blok Caddy, restart aplikasi, reload Caddy |
 | Sertifikat subdomain tidak terbit | IP di nama sslip.io salah | pastikan `ti.<IP_VPS>.sslip.io` memakai IP publik VPS yang benar |
 | Login / Setting dibalas 403 | dibuka lewat alamat lain (IP langsung) | selalu buka lewat `https://ti.<IP_VPS>.sslip.io` |
 | Login berhasil lalu keluar lagi | akses lewat HTTP dengan `COOKIE_SECURE=true` | akses lewat HTTPS |

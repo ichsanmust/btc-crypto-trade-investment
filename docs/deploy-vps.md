@@ -2,7 +2,7 @@
 
 Panduan bertahap dari **VPS baru (kosong)** sampai aplikasi berjalan 24/7 (MySQL, WebSocket, HTTPS, systemd). Pilihan sudah ditetapkan: reverse proxy **Caddy**, tanpa domain, HTTPS gratis lewat **`<IP_VPS>.sslip.io`** (mis. IP `203.0.113.10` → `https://203.0.113.10.sslip.io`). Aplikasi ini hanya menampilkan informasi (halaman Cycle, sinyal, dan alert Telegram). **Tidak ada order atau trading.**
 
-VPS yang sudah menjalankan app lain (mis. btc-ai-bot di port 8000)? Pakai [`deploy-vps-existing.md`](deploy-vps-existing.md).
+VPS yang sudah menjalankan app lain (mis. btc-ai-bot)? Pakai [`deploy-vps-existing.md`](deploy-vps-existing.md).
 
 ---
 

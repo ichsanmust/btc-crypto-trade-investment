@@ -89,7 +89,7 @@ Update aplikasi BTC Crypto Trade and Investment di /opt/btc-trade-investment ke 
 
 3. VERIFIKASI: tunggu 10 detik, cek health ("status":"ok" dan "db":true), halaman /login lewat alamat publik (200),
    dan journalctl -u btc-trade-investment -n 50 --no-pager tanpa error. Bila VPS ini juga menjalankan btc-ai-bot,
-   pastikan http://127.0.0.1:8000/api/health tetap menjawab.
+   pastikan /api/health-nya tetap menjawab (port dari: sudo ss -ltnp, biasanya 8001 atau 8003).
 
 4. BILA GAGAL: jangan rollback sendiri. Laporkan log yang relevan, versi lama, dan lokasi backup, lalu usulkan
    langkahnya dan tunggu saya. Bila ada migrasi yang sudah jalan, kode lama akan menolak start sampai
