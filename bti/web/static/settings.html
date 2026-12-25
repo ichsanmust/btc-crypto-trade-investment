@@ -37,7 +37,7 @@
         <form class="sec-body" id="low-form" novalidate>
           <div id="low-list"><div class="muted">Memuat&hellip;</div></div>
           <div class="field">
-            <label for="low-date">Tanggal 4-year low baru (UTC)</label>
+            <div class="label-row" data-info="Tanggal (UTC) saat harga BTC mencapai titik terendah siklus 4 tahunan. Dipakai untuk menentukan fase bull atau bear di halaman Cycle. Isi hanya setelah low-nya jelas."><label for="low-date">Tanggal 4-year low baru (UTC)</label></div>
             <input id="low-date" name="date" type="date" required>
             <span class="hint" id="low-hint"></span>
             <p class="error" id="low-error" role="alert"></p>
@@ -53,17 +53,17 @@
         <div class="section-head"><h3>Ganti password</h3></div>
         <form class="sec-body" id="password-form" novalidate>
           <div class="field">
-            <label for="pw-old">Password lama</label>
+            <div class="label-row" data-info="Password yang sekarang dipakai untuk login. Diminta supaya orang lain yang memakai browser ini tidak bisa mengganti password."><label for="pw-old">Password lama</label></div>
             <input id="pw-old" name="old" type="password" autocomplete="current-password" required>
             <p class="error" data-error="old"></p>
           </div>
           <div class="field">
-            <label for="pw-new">Password baru</label>
+            <div class="label-row" data-info="Password pengganti, minimal 10 karakter. Setelah diganti, sesi login di perangkat lain otomatis keluar."><label for="pw-new">Password baru</label></div>
             <input id="pw-new" name="new" type="password" autocomplete="new-password" required>
             <p class="error" data-error="new"></p>
           </div>
           <div class="field">
-            <label for="pw-confirm">Ulangi password baru</label>
+            <div class="label-row" data-info="Ketik ulang password baru, untuk memastikan tidak salah ketik. Harus sama persis."><label for="pw-confirm">Ulangi password baru</label></div>
             <input id="pw-confirm" name="confirm" type="password" autocomplete="new-password" required>
             <p class="error" data-error="confirm"></p>
           </div>
