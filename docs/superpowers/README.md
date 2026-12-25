@@ -56,7 +56,7 @@ Bug fix:
 
 | Tanggal | Bug | Catatan | Status | Commit |
 |---|---|---|---|---|
-| 2026-12-25 | Restore backup lama gagal, dan update VPS tetap lanjut saat backup gagal | [fixes/2026-12-25-restore-dan-update-aman.md](fixes/2026-12-25-restore-dan-update-aman.md) | Ditemukan (perbaikan di branch, menunggu merge) | branch `fix/restore-dan-update-aman` |
+| 2026-12-25 | Restore backup lama gagal, dan update VPS tetap lanjut saat backup gagal | [fixes/2026-12-25-restore-dan-update-aman.md](fixes/2026-12-25-restore-dan-update-aman.md) | Aktif di lokal sejak 2026-12-25; VPS belum | `91b9799` |
 | 2026-12-24 | Zona waspada di kartu Cycle dihitung dari candle terakhir di chart | [fixes/2026-12-24-zona-waspada-kartu-cycle.md](fixes/2026-12-24-zona-waspada-kartu-cycle.md) | Aktif di lokal sejak 2026-12-24; belum di VPS | `af46d7c` |
 | 2026-12-23 | Nominal dan jumlah BTC di Spot dicatat sebelum fee | [fixes/2026-12-23-spot-setelah-fee.md](fixes/2026-12-23-spot-setelah-fee.md) | Aktif di lokal sejak 2026-12-23; belum di VPS | `acac159` |
 | 2026-12-23 | R sinyal berjalan di halaman Cycle memakai close harian, bukan harga live | [fixes/2026-12-23-r-harga-live.md](fixes/2026-12-23-r-harga-live.md) | Aktif di lokal sejak 2026-12-23 | `64e9624` |

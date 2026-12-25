@@ -1,6 +1,6 @@
 # Restore backup lama gagal, dan update VPS tetap lanjut saat backup gagal
 
-Status: Ditemukan (perbaikan di branch `fix/restore-dan-update-aman`, menunggu persetujuan merge)
+Status: Aktif di lokal sejak 2026-12-25 (commit `91b9799`); VPS belum
 
 Ditemukan saat panduan Cashflow dicoba di Ubuntu 24.04, lalu diperiksa di app ini. Belum pernah terjadi di pemakaian nyata.
 

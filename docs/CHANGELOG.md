@@ -29,7 +29,7 @@ git log --oneline -- bot/cycle/detect.py
 
 ### Perbaikan bug
 
-- Perintah baru `scripts/db.py restore` memulihkan backup lama dengan aman (isi sekarang disimpan dulu), dan blok update di panduan VPS berhenti bila backup gagal. Detail: [catatan](superpowers/fixes/2026-12-25-restore-dan-update-aman.md). Deploy: belum
+- `91b9799` Perintah baru `scripts/db.py restore` memulihkan backup lama dengan aman (isi sekarang disimpan dulu), dan blok update di panduan VPS berhenti bila backup gagal. Detail: [catatan](superpowers/fixes/2026-12-25-restore-dan-update-aman.md). Deploy: lokal sejak 2026-12-25; VPS belum
 
 ### Fitur
 - `75e2efa` Halaman Setting: setiap isian dan saklar punya ikon **i** berisi penjelasan isian itu, sama seperti di BTC AI Bot. Arahkan mouse untuk melihat, klik atau ketuk untuk menahannya terbuka. Deploy: lokal sejak 2026-12-25; VPS belum
