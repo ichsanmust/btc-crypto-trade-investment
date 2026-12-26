@@ -1,6 +1,6 @@
 # Restore backup lama gagal, dan update VPS tetap lanjut saat backup gagal
 
-Status: Aktif di lokal sejak 2026-12-25 (commit `91b9799`); VPS belum
+Status: Aktif di lokal sejak 2026-12-25 (commit `91b9799`); VPS sejak 2026-12-26
 
 Ditemukan saat panduan Cashflow dicoba di Ubuntu 24.04, lalu diperiksa di app ini. Belum pernah terjadi di pemakaian nyata.
 

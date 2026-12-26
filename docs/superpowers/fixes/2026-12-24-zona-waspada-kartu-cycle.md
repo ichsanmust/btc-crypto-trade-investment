@@ -1,6 +1,6 @@
 # Zona waspada di kartu Cycle dihitung dari candle terakhir di chart
 
-Status: Aktif di lokal sejak 2026-12-24; belum di VPS (commit `af46d7c`)
+Status: Aktif di lokal sejak 2026-12-24; VPS sejak 2026-12-26 (commit `af46d7c`)
 
 ## Gejala dan bukti
 
