@@ -25,6 +25,15 @@ git log --oneline -- bot/cycle/detect.py
 
 ---
 
+## 2026-12-26
+
+### Perbaikan bug
+- `06feb09` Chart Cycle kadang terbuka terlalu dekat (hanya sekitar sebulan) karena data live datang sebelum rentang awal terpasang. Sekarang selalu terbuka sekitar 400 candle terakhir. Deploy: belum
+
+### Fitur
+- `06feb09` Tampilan disamakan dengan BTC AI Bot: hitam dengan aksen oranye, ikon ₿ oranye, menu bawah berikon di HP, tombol lebih kecil dengan area ketuk tetap 44px. Halaman Cycle menaruh chart tepat di bawah posisi siklus; kalkulator dan riwayat sinyal jadi kartu sendiri. Di Spot, tabel muat di tablet tanpa digeser, baris di HP lebih ringkas (lima BUY teratas dan yang targetnya tersentuh, sisanya lewat tombol), Edit dan Hapus level rencana pindah ke menu titik tiga. Hitungan dan data tidak berubah. Deploy: belum
+- `06feb09` Warna penanda chart: BUY lingkaran putih, SELL kotak ungu, harga rata-rata garis putus putih, DCL putih, WCL ungu, 4-year biru muda, DCL 60 hari abu, zona waspada kuning, sinyal berjalan putih. Hijau dan merah tetap untung dan rugi. Deploy: belum
+
 ## 2026-12-25
 
 ### Perbaikan bug
