@@ -18,7 +18,7 @@ scp "$(ls database/init/*_full.sql.gz | tail -1)" <user_ssh>@<IP_VPS>:btcti_full
 
 ## Prompt 1: deploy pertama
 
-Isi empat baris di bagian PILIHAN.
+Isi bagian PILIHAN (ganti semua `<...>`).
 
 ```text
 Deploy aplikasi BTC Crypto Trade and Investment di VPS ini.
@@ -28,6 +28,7 @@ PILIHAN
   baru = VPS kosong, pakai docs/deploy-vps.md
   existing = VPS sudah menjalankan btc-ai-bot, pakai docs/deploy-vps-existing.md
 - IP publik VPS: <IP_VPS>
+- Alamat app: https://btc-trade-investment.<IP_VPS>.sslip.io
 - Isi database: <impor | kosong>   (impor = file ~/btcti_full.sql.gz yang sudah saya kirim)
 - Backup harian: <ya | tidak>
 

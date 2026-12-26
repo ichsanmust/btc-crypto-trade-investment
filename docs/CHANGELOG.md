@@ -35,6 +35,10 @@ git log --oneline -- bot/cycle/detect.py
 - `06feb09` Tampilan disamakan dengan BTC AI Bot: hitam dengan aksen oranye, ikon ₿ oranye, menu bawah berikon di HP, tombol lebih kecil dengan area ketuk tetap 44px. Halaman Cycle menaruh chart tepat di bawah posisi siklus; kalkulator dan riwayat sinyal jadi kartu sendiri. Di Spot, tabel muat di tablet tanpa digeser, baris di HP lebih ringkas (lima BUY teratas dan yang targetnya tersentuh, sisanya lewat tombol), Edit dan Hapus level rencana pindah ke menu titik tiga. Hitungan dan data tidak berubah. Deploy: lokal sejak 2026-12-26; VPS belum
 - `06feb09` Warna penanda chart: BUY lingkaran putih, SELL kotak ungu, harga rata-rata garis putus putih, DCL putih, WCL ungu, 4-year biru muda, DCL 60 hari abu, zona waspada kuning, sinyal berjalan putih. Hijau dan merah tetap untung dan rugi. Deploy: lokal sejak 2026-12-26; VPS belum
 
+### Dokumen
+
+- Panduan VPS: alamat aplikasi menjadi `btc-trade-investment.<IP_VPS>.sslip.io`, berdampingan dengan Cashflow di alamat utama dan BTC AI Bot di `btc-ai-bot.<IP_VPS>.sslip.io`. Detail: [`deploy-vps-existing.md`](deploy-vps-existing.md)
+
 ## 2026-12-25
 
 ### Perbaikan bug

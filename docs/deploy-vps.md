@@ -1,6 +1,6 @@
 # Panduan Deploy VPS Baru: BTC Crypto Trade and Investment (Ubuntu 22.04 / 24.04)
 
-Panduan bertahap dari **VPS baru (kosong)** sampai aplikasi berjalan 24/7 (MySQL, WebSocket, HTTPS, systemd). Pilihan sudah ditetapkan: reverse proxy **Caddy**, tanpa domain, HTTPS gratis lewat **`<IP_VPS>.sslip.io`** (mis. IP `203.0.113.10` → `https://203.0.113.10.sslip.io`). Aplikasi ini hanya menampilkan informasi (halaman Cycle, sinyal, dan alert Telegram). **Tidak ada order atau trading.**
+Panduan bertahap dari **VPS baru (kosong)** sampai aplikasi berjalan 24/7 (MySQL, WebSocket, HTTPS, systemd). Pilihan sudah ditetapkan: reverse proxy **Caddy**, tanpa domain, HTTPS gratis lewat **`btc-trade-investment.<IP_VPS>.sslip.io`** (mis. IP `203.0.113.10` → `https://btc-trade-investment.203.0.113.10.sslip.io`). Aplikasi ini hanya menampilkan informasi (halaman Cycle, sinyal, dan alert Telegram). **Tidak ada order atau trading.**
 
 VPS yang sudah menjalankan app lain (mis. btc-ai-bot)? Pakai [`deploy-vps-existing.md`](deploy-vps-existing.md).
 
@@ -20,7 +20,7 @@ VPS yang sudah menjalankan app lain (mis. btc-ai-bot)? Pakai [`deploy-vps-existi
 
 **Tanyakan ke pemilik sebelum eksekusi:**
 
-1. IP publik VPS (untuk alamat `<IP_VPS>.sslip.io`). Agent boleh mengusulkan hasil `curl -4 -s https://api.ipify.org`, tapi pemilik yang mengonfirmasi.
+1. IP publik VPS (untuk alamat `btc-trade-investment.<IP_VPS>.sslip.io`). Agent boleh mengusulkan hasil `curl -4 -s https://api.ipify.org`, tapi pemilik yang mengonfirmasi.
 2. Akses clone repo `https://github.com/ichsanmust/btc-crypto-trade-investment` branch `main` (bila private: deploy key SSH atau token, disiapkan pemilik). Direktori instalasi (default `/opt/btc-trade-investment`), user Linux (default `btcti`).
 3. Boleh membuat password database acak (tidak ditampilkan, hanya ada di `.env`)?
 4. Username login dashboard (misalnya `admin`).
@@ -211,7 +211,7 @@ Port diambil dari `APP_PORT` di `.env` (default 8002), jadi file service tidak p
 
 ## Tahap 5: Caddy + HTTPS Gratis via sslip.io
 
-`<IP_VPS>.sslip.io` otomatis mengarah ke IP VPS tanpa setting DNS, dan Caddy mengambil sertifikat Let's Encrypt sendiri. Port 80 dan 443 harus terbuka (Tahap 1).
+`btc-trade-investment.<IP_VPS>.sslip.io` otomatis mengarah ke IP VPS tanpa setting DNS, dan Caddy mengambil sertifikat Let's Encrypt sendiri. Port 80 dan 443 harus terbuka (Tahap 1).
 
 ```bash
 sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https
@@ -234,7 +234,7 @@ sudo systemctl reload caddy || sudo systemctl restart caddy
 Hasilnya `/etc/caddy/Caddyfile`:
 
 ```caddy
-203.0.113.10.sslip.io {
+btc-trade-investment.203.0.113.10.sslip.io {
     encode gzip
     request_body {
         max_size 1MB
@@ -247,7 +247,7 @@ Caddy meneruskan header `Host` dan WebSocket (`/ws`) secara otomatis. Sertifikat
 
 > Jangan akses lewat `http://<IP_VPS>` langsung: password login lewat tanpa enkripsi, dan dengan `COOKIE_SECURE=true` cookie login tidak terkirim lewat HTTP.
 
-> Bila kelak punya domain: arahkan A-record ke IP VPS, ganti baris `<IP_VPS>.sslip.io` di Caddyfile dengan nama domain, `caddy validate`, lalu `sudo systemctl reload caddy`.
+> Bila kelak punya domain: arahkan A-record ke IP VPS, ganti baris `btc-trade-investment.<IP_VPS>.sslip.io` di Caddyfile dengan nama domain, `caddy validate`, lalu `sudo systemctl reload caddy`.
 
 ---
 
@@ -256,13 +256,13 @@ Caddy meneruskan header `Host` dan WebSocket (`/ws`) secara otomatis. Sertifikat
 ```bash
 IP_VPS=203.0.113.10   # IP yang sama dengan Tahap 5
 curl -s http://127.0.0.1:8002/api/health; echo
-curl -s -o /dev/null -w "publik /login: %{http_code}\n" "https://${IP_VPS}.sslip.io/login"
+curl -s -o /dev/null -w "publik /login: %{http_code}\n" "https://btc-trade-investment.${IP_VPS}.sslip.io/login"
 curl -s -o /dev/null -w "binance: %{http_code}\n" https://data-api.binance.vision/api/v3/ping
 sudo journalctl -u btc-trade-investment -n 50 --no-pager
 sudo ufw status
 ```
 
-Harus: health `"status":"ok"` dengan `db` = true; `/login` publik `200`. Pemilik lalu membuka `https://<IP_VPS>.sslip.io`, login, dan memastikan:
+Harus: health `"status":"ok"` dengan `db` = true; `/login` publik `200`. Pemilik lalu membuka `https://btc-trade-investment.<IP_VPS>.sslip.io`, login, dan memastikan:
 
 - header menampilkan **Feed live** dan harga BTC bergerak;
 - halaman **Cycle** terbuka. Start pertama butuh **1–2 menit** untuk data harian dari 2017 (chart terisi bertahap);
@@ -330,7 +330,7 @@ Lewati bila `swapon --show` sudah menampilkan swap.
 | :--- | :--- | :--- |
 | Browser: sertifikat tidak valid / situs tidak bisa dibuka | Caddy belum dapat sertifikat (port 80/443 tertutup, IP salah di Caddyfile) | `sudo ufw status` (80 dan 443 harus ALLOW); cek IP di `/etc/caddy/Caddyfile`; `sudo journalctl -u caddy -n 50 --no-pager`. |
 | `502 Bad Gateway` | Aplikasi tidak jalan di `127.0.0.1:8002` | `sudo systemctl status btc-trade-investment --no-pager`; `curl -s http://127.0.0.1:8002/api/health`. |
-| Login / simpan Setting dibalas 403 | Membuka lewat alamat lain (mis. IP langsung) sehingga `Origin` tidak cocok | Selalu buka lewat `https://<IP_VPS>.sslip.io`. |
+| Login / simpan Setting dibalas 403 | Membuka lewat alamat lain (mis. IP langsung) sehingga `Origin` tidak cocok | Selalu buka lewat `https://btc-trade-investment.<IP_VPS>.sslip.io`. |
 | Login berhasil tapi langsung keluar lagi | `COOKIE_SECURE=true` tetapi akses lewat HTTP | Akses lewat HTTPS. |
 | Harga tidak bergerak / chart Cycle kosong | `data-api.binance.vision` tidak bisa diakses dari VPS | `curl -sI https://data-api.binance.vision/api/v3/ping`; cek log `journalctl`. Chart Cycle juga terisi bertahap saat start pertama (1–2 menit). |
 | `status: degraded` terus | Harga putus atau loop mati | `sudo journalctl -u btc-trade-investment -n 100 --no-pager`; cek koneksi keluar ke Binance. |
