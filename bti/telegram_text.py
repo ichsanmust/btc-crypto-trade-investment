@@ -8,11 +8,17 @@ from html import escape
 WIB = timezone(timedelta(hours=7))
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
 PARSE_MODE = "HTML"
+APP_NAME = "BTC Crypto Trade and Investment"   # tops every message: the Telegram bot is shared with BTC AI Bot
 NOTE = "<i>Info saja, bukan saran investasi.</i>"
 
 
 def bold(text: str) -> str:
     return f"<b>{escape(text, quote=False)}</b>"
+
+
+def with_app(html: str) -> str:
+    """The app name above a ready message; applied by every sender, so no alert can go out without it."""
+    return f"{bold(APP_NAME)}\n{html}"
 
 
 def day(ts: int) -> str:

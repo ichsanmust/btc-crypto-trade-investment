@@ -5,13 +5,12 @@ from __future__ import annotations
 
 import httpx
 
-from bti.telegram_text import PARSE_MODE, bold
+from bti.telegram_text import PARSE_MODE, bold, with_app
 
 TELEGRAM_API = "https://api.telegram.org"
 TIMEOUT_S = 30
 DETAIL_MAX = 200
-TEST_TEXT = (bold("Telegram tersambung")
-             + "\n\nNotifikasi dari BTC Crypto Trade and Investment akan masuk ke chat ini.")
+TEST_TEXT = with_app(bold("Telegram tersambung") + "\n\nNotifikasi aplikasi ini akan masuk ke chat ini.")
 
 
 def _scrub(text: str, *secrets: str) -> str:
