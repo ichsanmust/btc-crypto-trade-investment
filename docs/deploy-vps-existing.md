@@ -4,7 +4,7 @@ Untuk VPS yang **sudah** menjalankan btc-ai-bot (Caddy + MySQL + systemd, port 8
 
 | | Bot lama (sudah ada, jangan disentuh) | BTC Crypto Trade and Investment (baru) |
 |---|---|---|
-| Alamat | `https://btc.<IP_VPS>.sslip.io`, atau `https://<IP_VPS>.sslip.io` bila bot dipasang sebagai aplikasi pertama | `https://ti.<IP_VPS>.sslip.io` |
+| Alamat | `https://btc-ai-bot.<IP_VPS>.sslip.io` (Cashflow, bila ada, di alamat utama `https://<IP_VPS>.sslip.io`) | `https://btc-trade-investment.<IP_VPS>.sslip.io` |
 | Port lokal | `127.0.0.1:8001` | `127.0.0.1:8002` |
 | Folder | `/opt/btc-ai-bot` | `/opt/btc-trade-investment` |
 | User Linux | `btcbot` | `btcti` |
@@ -12,7 +12,7 @@ Untuk VPS yang **sudah** menjalankan btc-ai-bot (Caddy + MySQL + systemd, port 8
 | Database | `btc_ai_bot` / `btc_user` | `btc_trade_investment` / `btc_ti_user` (server MySQL yang sama) |
 | Reverse proxy | blok Caddy yang sudah ada | **blok baru ditambahkan** di Caddyfile yang sama |
 
-`<IP_VPS>` adalah IP publik VPS, mis. `203.0.113.10`, sehingga alamat barunya `ti.203.0.113.10.sslip.io`. Subdomain sslip.io otomatis mengarah ke IP yang sama tanpa setting DNS; Caddy mengambil sertifikat HTTPS terpisah untuknya. Aplikasi tidak bisa dipasang di sub-path (`.../ti`) karena halaman memakai path absolut (`/static`, `/api`, `/ws`).
+`<IP_VPS>` adalah IP publik VPS, mis. `203.0.113.10`, sehingga alamat barunya `btc-trade-investment.203.0.113.10.sslip.io`. Subdomain sslip.io otomatis mengarah ke IP yang sama tanpa setting DNS; Caddy mengambil sertifikat HTTPS terpisah untuknya. Aplikasi tidak bisa dipasang di sub-path (`.../btc-trade-investment`) karena halaman memakai path absolut (`/static`, `/api`, `/ws`).
 
 Untuk VPS kosong, pakai [`deploy-vps.md`](deploy-vps.md).
 
@@ -64,7 +64,7 @@ done
 
 **Tanyakan ke pemilik sebelum eksekusi:**
 
-1. Konfirmasi alamat `ti.<IP_VPS>.sslip.io` (atau subdomain lain).
+1. Konfirmasi alamat `btc-trade-investment.<IP_VPS>.sslip.io` (atau subdomain lain).
 2. Akses clone repo `https://github.com/ichsanmust/btc-crypto-trade-investment` (bila private: deploy key SSH atau token, disiapkan pemilik).
 3. Boleh membuat password DB acak (tidak ditampilkan, hanya di `.env`)?
 4. Username login dashboard (misalnya `admin`).
@@ -84,7 +84,7 @@ systemctl is-active btc-ai-bot caddy mysql
 sudo ss -ltnp | grep -E ':(8001|8002|3306|80|443)\b'
 BOT_PORT="$(sudo ss -ltnp | grep "pid=$(systemctl show -p MainPID --value btc-ai-bot)," | grep -oE '127\.0\.0\.1:[0-9]+' | head -1 | cut -d: -f2)"
 curl -s -o /dev/null -w "bot lama lokal (port ${BOT_PORT}): %{http_code}\n" "http://127.0.0.1:${BOT_PORT}/api/health"
-curl -s -o /dev/null -w "bot lama publik: %{http_code}\n" https://btc.<IP_VPS>.sslip.io/login
+curl -s -o /dev/null -w "bot lama publik: %{http_code}\n" https://btc-ai-bot.<IP_VPS>.sslip.io/login
 sudo cat /etc/caddy/Caddyfile
 sudo ufw status
 curl -s -o /dev/null -w "data-api.binance.vision: %{http_code}\n" --max-time 8 https://data-api.binance.vision/api/v3/ping || echo "data-api.binance.vision: GAGAL"
@@ -104,7 +104,7 @@ Jalankan juga **cek kesehatan semua app** dari [Peta aplikasi di VPS](#peta-apli
 - `python3 --version` < 3.11 (mis. Ubuntu 22.04 bawaan 3.10): usulkan Python 3.12 dari PPA deadsnakes (`sudo add-apt-repository ppa:deadsnakes/ppa && sudo apt install -y python3.12 python3.12-venv`), tunggu persetujuan, lalu pakai `python3.12 -m venv .venv` di Tahap 2. Python sistem jangan diganti (bot lama memakainya).
 - Port **8002** sudah dipakai proses lain → pilih port kosong lain (jangan 8001), lalu pakai port itu di `APP_PORT` (Tahap 2) dan di blok Caddy (Tahap 5).
 - `btc-ai-bot`, `caddy`, atau `mysql` tidak `active`, atau bot lama tidak menjawab: jangan lanjut; masalah bot lama bukan bagian tugas ini.
-- `/etc/caddy/Caddyfile` sudah punya blok `ti.<IP_VPS>.sslip.io`, atau user `btcti` / folder `/opt/btc-trade-investment` / database `btc_trade_investment` sudah ada (instalasi sebelumnya): tanyakan apakah dilanjutkan atau dibersihkan dulu.
+- `/etc/caddy/Caddyfile` sudah punya blok `btc-trade-investment.<IP_VPS>.sslip.io`, atau user `btcti` / folder `/opt/btc-trade-investment` / database `btc_trade_investment` sudah ada (instalasi sebelumnya): tanyakan apakah dilanjutkan atau dibersihkan dulu.
 - `data-api.binance.vision` atau `indodax.com` bukan 200: harga, chart Cycle, atau halaman Spot tidak terisi (Indodax bisa memblokir IP datacenter). Laporkan ke pemilik.
 - `free -h` kolom *available* < 400 MB: usulkan swap (lihat Lampiran A) dan tunggu persetujuan.
 - `sudo mysql` gagal (root MySQL tidak memakai auth socket): minta pemilik menjalankan perintah Tahap 2 sendiri dengan password root MySQL.
@@ -232,12 +232,15 @@ cd /opt/btc-trade-investment && sudo -u btcti .venv/bin/python -c "from sqlalche
 
 ## Tahap 5: Tambah Blok Caddy (tanpa mengganggu bot lama)
 
+Ganti `203.0.113.10` di baris pertama dengan IP publik VPS:
+
 ```bash
+IP_VPS=203.0.113.10
 sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%F-%H%M)
-sudo tee -a /etc/caddy/Caddyfile >/dev/null <<'CADDY'
+sudo tee -a /etc/caddy/Caddyfile >/dev/null <<CADDY
 
 # BTC Crypto Trade and Investment (info saja) - ditambahkan berdampingan dengan btc-ai-bot
-ti.<IP_VPS>.sslip.io {
+btc-trade-investment.${IP_VPS}.sslip.io {
     encode gzip
     request_body {
         max_size 1MB
@@ -247,8 +250,6 @@ ti.<IP_VPS>.sslip.io {
 CADDY
 sudo caddy validate --config /etc/caddy/Caddyfile
 ```
-
-Ganti `<IP_VPS>` dengan IP publik VPS sebelum perintah `tee` dijalankan (edit dulu blok di atas, mis. dengan `sed`, atau tulis IP langsung).
 
 Hanya bila `validate` berhasil (`Valid configuration`):
 
@@ -266,16 +267,16 @@ Caddy meneruskan header `Host` dan WebSocket (`/ws`) otomatis. Sertifikat subdom
 
 ```bash
 curl -s http://127.0.0.1:8002/api/health; echo
-curl -s -o /dev/null -w "aplikasi publik: %{http_code}\n" https://ti.<IP_VPS>.sslip.io/login
+curl -s -o /dev/null -w "aplikasi publik: %{http_code}\n" https://btc-trade-investment.<IP_VPS>.sslip.io/login
 BOT_PORT="$(sudo ss -ltnp | grep "pid=$(systemctl show -p MainPID --value btc-ai-bot)," | grep -oE '127\.0\.0\.1:[0-9]+' | head -1 | cut -d: -f2)"
 curl -s -o /dev/null -w "bot lama lokal (port ${BOT_PORT}): %{http_code}\n" "http://127.0.0.1:${BOT_PORT}/api/health"
-curl -s -o /dev/null -w "bot lama publik: %{http_code}\n" https://btc.<IP_VPS>.sslip.io/login
+curl -s -o /dev/null -w "bot lama publik: %{http_code}\n" https://btc-ai-bot.<IP_VPS>.sslip.io/login
 curl -s -o /dev/null -w "binance: %{http_code}\n" https://data-api.binance.vision/api/v3/ping
 sudo journalctl -u btc-trade-investment -n 50 --no-pager
 free -h
 ```
 
-Harus: health aplikasi `"status":"ok"` dengan `db` = true; alamat publik `200`; **status bot lama sama seperti di Tahap 0**. Ulangi juga **cek kesehatan semua app** dari [Peta aplikasi di VPS](#peta-aplikasi-di-vps-saling-melindungi); hasil app lain harus sama seperti di Tahap 0. Pemilik lalu membuka `https://ti.<IP_VPS>.sslip.io`, login, dan memastikan header menampilkan **Feed live**, halaman **Cycle** terbuka (start pertama butuh 1–2 menit untuk data 2017), dan di **Setting**, Tes koneksi Telegram berhasil (bila token sudah diisi).
+Harus: health aplikasi `"status":"ok"` dengan `db` = true; alamat publik `200`; **status bot lama sama seperti di Tahap 0**. Ulangi juga **cek kesehatan semua app** dari [Peta aplikasi di VPS](#peta-aplikasi-di-vps-saling-melindungi); hasil app lain harus sama seperti di Tahap 0. Pemilik lalu membuka `https://btc-trade-investment.<IP_VPS>.sslip.io`, login, dan memastikan header menampilkan **Feed live**, halaman **Cycle** terbuka (start pertama butuh 1–2 menit untuk data 2017), dan di **Setting**, Tes koneksi Telegram berhasil (bila token sudah diisi).
 
 ---
 
@@ -329,7 +330,7 @@ Jam 03:30 (setengah jam setelah backup bot lama jam 03:00), simpan 14 hari.
 ```bash
 sudo systemctl disable --now btc-trade-investment
 sudo rm /etc/systemd/system/btc-trade-investment.service && sudo systemctl daemon-reload
-# hapus blok "ti.<IP_VPS>.sslip.io { ... }" dari Caddyfile saja (jangan kembalikan backup lama: blok app lain bisa ikut hilang), lalu:
+# hapus blok "btc-trade-investment.<IP_VPS>.sslip.io { ... }" dari Caddyfile saja (jangan kembalikan backup lama: blok app lain bisa ikut hilang), lalu:
 sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 ```
 
@@ -360,8 +361,8 @@ Lewati bila `swapon --show` sudah menampilkan swap.
 | Bot lama ikut tidak bisa diakses | Caddyfile rusak / Caddy di-restart | kembalikan backup Caddyfile, `sudo systemctl reload caddy`; cek `journalctl -u caddy` |
 | `502 Bad Gateway` di alamat aplikasi | aplikasi tidak jalan / port beda dengan blok Caddy | `systemctl status btc-trade-investment`; samakan `APP_PORT` di `.env` dengan `reverse_proxy` |
 | `address already in use` di log | port 8002 dipakai proses lain | pilih port lain (bukan 8001) di `.env` dan blok Caddy, restart aplikasi, reload Caddy |
-| Sertifikat subdomain tidak terbit | IP di nama sslip.io salah | pastikan `ti.<IP_VPS>.sslip.io` memakai IP publik VPS yang benar |
-| Login / Setting dibalas 403 | dibuka lewat alamat lain (IP langsung) | selalu buka lewat `https://ti.<IP_VPS>.sslip.io` |
+| Sertifikat subdomain tidak terbit | IP di nama sslip.io salah | pastikan `btc-trade-investment.<IP_VPS>.sslip.io` memakai IP publik VPS yang benar |
+| Login / Setting dibalas 403 | dibuka lewat alamat lain (IP langsung) | selalu buka lewat `https://btc-trade-investment.<IP_VPS>.sslip.io` |
 | Login berhasil lalu keluar lagi | akses lewat HTTP dengan `COOKIE_SECURE=true` | akses lewat HTTPS |
 | `Access denied for user 'btc_ti_user'` | password `.env` tidak sama dengan MySQL | ulangi blok database Tahap 2 (password baru, `.env` ditulis ulang), restart aplikasi |
 | Harga tidak bergerak / chart Cycle kosong | `data-api.binance.vision` tidak bisa diakses dari VPS | `curl -sI https://data-api.binance.vision/api/v3/ping`; chart Cycle juga terisi bertahap 1–2 menit saat start pertama |
