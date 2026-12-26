@@ -27,7 +27,7 @@ def _rp(v: float) -> str:
 def target_text(lot: dict, live: float) -> str:
     sign = "-" if lot["pnl_idr"] < 0 else "+"
     pnl = f"{sign}{_rp(abs(lot['pnl_idr']))} ({lot['pnl_pct']:+.2f}%)"
-    return message(f"Target jual tersentuh · BUY #{lot['id']}",
+    return message(f"Target jual BUY #{lot['id']} tersentuh",
                    [f"Harga sekarang: {bold(_rp(live))}", f"Target: {_rp(lot['target_idr'])}",
                     f"Harga beli: {_rp(lot['price_idr'])}", f"Sisa: {lot['left']:.8f} BTC"],
                    [f"Kalau dijual sekarang: {bold(pnl)} setelah fee"])

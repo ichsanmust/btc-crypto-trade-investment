@@ -5,7 +5,7 @@ from typing import Callable
 
 import httpx
 
-from bti.telegram_text import PARSE_MODE
+from bti.telegram_text import PARSE_MODE, with_app
 
 log = logging.getLogger(__name__)
 # httpx logs full request URLs at INFO; the bot token lives in the URL path.
@@ -29,7 +29,7 @@ class Notifier:
         if not token or not chat_id:
             return False
         url = f"{API}/bot{token}/sendMessage"
-        data = {"chat_id": chat_id, "text": text, "parse_mode": PARSE_MODE}
+        data = {"chat_id": chat_id, "text": with_app(text), "parse_mode": PARSE_MODE}
         try:
             if self._http is not None:
                 resp = await self._http.post(url, data=data)

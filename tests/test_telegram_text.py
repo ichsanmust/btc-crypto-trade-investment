@@ -66,7 +66,7 @@ def test_four_year_reminder():
 def test_spot_target():
     lot = {"id": 12, "target_idr": 1.64e9, "price_idr": 1.5e9, "left": 0.005, "pnl_idr": 725000.0, "pnl_pct": 9.67}
     assert target_text(lot, 1.65e9) == (
-        "<b>Target jual tersentuh · BUY #12</b>\n\nHarga sekarang: <b>Rp 1,650,000,000</b>\n"
+        "<b>Target jual BUY #12 tersentuh</b>\n\nHarga sekarang: <b>Rp 1,650,000,000</b>\n"
         "Target: Rp 1,640,000,000\nHarga beli: Rp 1,500,000,000\nSisa: 0.00500000 BTC\n\n"
         "Kalau dijual sekarang: <b>+Rp 725,000 (+9.67%)</b> setelah fee" + NOTE)
     assert "<b>-Rp 1,000 (-0.10%)</b>" in target_text(dict(lot, pnl_idr=-1000.0, pnl_pct=-0.1), 1.65e9)
@@ -90,5 +90,6 @@ async def test_both_senders_use_html():
         assert await Notifier(lambda: ("t", "1"), http=http).send("<b>x</b>")
         assert (await check_telegram("t", "1", http=http))["ok"]
     assert [m["parse_mode"] for m in sent] == ["HTML", "HTML"]
-    assert sent[1]["text"] == ("<b>Telegram tersambung</b>\n\n"
-                               "Notifikasi dari BTC Crypto Trade and Investment akan masuk ke chat ini.")
+    app = "<b>BTC Crypto Trade and Investment</b>\n"
+    assert sent[0]["text"] == app + "<b>x</b>"
+    assert sent[1]["text"] == app + "<b>Telegram tersambung</b>\n\nNotifikasi aplikasi ini akan masuk ke chat ini."
