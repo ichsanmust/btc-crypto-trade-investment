@@ -30,11 +30,11 @@ function labelRow(id, label, info) {
 function renderSettings(s) {
   const token = el("input", { id: "s-telegram_bot_token", name: "telegram_bot_token", type: "password",
     autocomplete: "off", spellcheck: "false",
-    placeholder: s.telegram_bot_token_set ? `tersimpan (${s.telegram_bot_token_hint}) · kosong = tidak diubah` : "123456789:ABC…" });
+    placeholder: s.telegram_bot_token_set ? `tersimpan (${s.telegram_bot_token_hint}), kosong = tidak diubah` : "123456789:ABC…" });
   const clear = el("input", { id: "s-token-clear", name: "token_clear", type: "checkbox", disabled: !s.telegram_bot_token_set });
   const chat = el("input", { id: "s-telegram_chat_id", name: "telegram_chat_id", type: "text", inputmode: "text",
     autocomplete: "off", spellcheck: "false",
-    placeholder: s.telegram_chat_id_set ? "tersimpan · kosong = tidak diubah" : "contoh -1001234567890 atau @nama_channel" });
+    placeholder: s.telegram_chat_id_set ? "tersimpan, kosong = tidak diubah" : "contoh -1001234567890 atau @nama_channel" });
   const clearChat = el("input", { id: "s-chat-clear", name: "chat_clear", type: "checkbox", disabled: !s.telegram_chat_id_set });
   const alert = el("input", { id: "s-cycle_alert_telegram", name: "cycle_alert_telegram", type: "checkbox", checked: s.cycle_alert_telegram });
   const spot = el("input", { id: "s-spot_alert_telegram", name: "spot_alert_telegram", type: "checkbox", checked: s.spot_alert_telegram });
@@ -52,11 +52,11 @@ function renderSettings(s) {
     el("label", { class: "check", for: clearChat.id }, clearChat, el("span", { text: "Hapus chat id tersimpan" }),
       infoIcon("Hapus chat id tersimpan", "Aktifkan lalu tekan Simpan untuk menghapus chat id yang tersimpan. Alert Telegram berhenti sampai chat id diisi lagi.")),
     el("label", { class: "check", for: alert.id }, alert,
-      el("span", {}, "Alert Telegram halaman Cycle ", el("span", { class: "muted", text: "· sinyal long/short, keluar posisi, zona waspada, pengingat 4-year low (info saja)" })),
+      el("span", {}, "Alert Telegram halaman Cycle", el("span", { class: "check-note", text: "Sinyal long/short, keluar posisi, zona waspada, pengingat 4-year low (info saja)" })),
       infoIcon("Alert Telegram halaman Cycle", "Saklar untuk kiriman Telegram dari halaman Cycle. Kalau dimatikan, sinyal tetap tampil di halaman Cycle. Sinyal yang muncul selama saklar mati tidak dikirim susulan saat dinyalakan lagi.")),
     el("p", { class: "error", "data-error": "cycle_alert_telegram" }),
     el("label", { class: "check", for: spot.id }, spot,
-      el("span", {}, "Alert Telegram halaman Spot ", el("span", { class: "muted", text: "· target jual BUY dan level rencana DCA tersentuh (info saja, dicek tiap 30 detik selama aplikasi hidup)" })),
+      el("span", {}, "Alert Telegram halaman Spot", el("span", { class: "check-note", text: "Target jual BUY dan level rencana DCA tersentuh (info saja, dicek tiap 30 detik selama aplikasi hidup)" })),
       infoIcon("Alert Telegram halaman Spot", "Saklar untuk kiriman Telegram dari halaman Spot. Setiap target jual dan level DCA dikirim satu kali. Target atau level yang sedang tersentuh saat saklar dinyalakan langsung dikirim. Aplikasi tidak membeli atau menjual apa pun.")),
     el("p", { class: "error", "data-error": "spot_alert_telegram" }));
   $("settings-save").disabled = false;
@@ -150,13 +150,13 @@ const usd = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 0 });
 function renderLows(d) {
   $("low-phase").textContent = d.phase ? `fase ${d.phase}` : "fase belum diketahui";
   $("low-list").replaceChildren(el("ul", { class: "low-list" }, d.lows.map((x) => el("li", {},
-    el("span", { text: `${day(x.ts)} · ${usd(x.low)}` }),
+    el("b", { class: "num", text: day(x.ts) }), el("span", { class: "num", text: usd(x.low) }),
     x.custom ? el("button", { type: "button", class: "pill pill-danger", text: "Hapus", "aria-label": `Hapus 4-year low ${day(x.ts)}`,
       onclick: (ev) => sendLow(ev.currentTarget, "Menghapus…", `/${x.date}`, { method: "DELETE" }, "Dihapus.") })
       : el("span", { class: "muted", text: "bawaan" })))));
   const c = d.candidate;
   $("low-hint").textContent = `Jendela berikutnya ${day(d.window.start)} sampai ${day(d.window.end)}.`
-    + (c ? ` Low terendah sejauh ini: ${day(c.ts)} · ${usd(c.low)}, masih bisa berubah.` : "");
+    + (c ? ` Low terendah sejauh ini: ${day(c.ts)}, ${usd(c.low)}, masih bisa berubah.` : "");
 }
 
 async function sendLow(btn, label, path, opts, done) {

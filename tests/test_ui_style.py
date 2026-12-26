@@ -2,8 +2,9 @@ import re
 from pathlib import Path
 
 STATIC = Path("bti/web/static")
-TOKENS = {"--bg": "#000000", "--surface": "#16181c", "--line": "#2f3336", "--text": "#e7e9ea",
-          "--muted": "#71767b", "--up": "#00ba7c", "--down": "#f4212e", "--accent": "#1d9bf0"}
+# Palet keluarga: sama dengan BTC AI Bot.
+TOKENS = {"--bg": "#000000", "--card": "#131312", "--surface": "#1e1e1c", "--line": "#33322e", "--text": "#eeece6",
+          "--muted": "#969187", "--accent": "#f7931a", "--up": "#1fd17f", "--down": "#ff5a4f", "--manage": "#b794ff"}
 
 
 def _root_block(css: str) -> str:
@@ -20,12 +21,12 @@ def test_css_tokens():
 
 def test_css_no_slop():
     css = (STATIC / "app.css").read_text().lower()
-    for bad in ("gradient", "box-shadow", "text-shadow", "backdrop-filter", "@import", "http"):
+    for bad in ("gradient", "box-shadow", "text-shadow", "backdrop-filter", "@import", "http", "uppercase"):
         assert bad not in css, bad
 
 
 def test_js_hex_only_in_shell():
-    # Hanya string yang seluruhnya warna ("#fff", '#1d9bf0') atau rgb()/rgba(); selector seperti "#tf" tidak cocok.
+    # Hanya string yang seluruhnya warna ("#fff", '#f7931a') atau rgb()/rgba(); selector seperti "#tf" tidak cocok.
     pattern = re.compile(r"""(["'`])#[0-9a-fA-F]{3,8}\1|rgba?\(""")
     for path in STATIC.rglob("*.js"):
         if "vendor" in path.relative_to(STATIC).parts or path.name == "shell.js":
@@ -51,14 +52,14 @@ def test_no_11px_text():
 
 
 def test_accent_hover_token():
-    assert "--accent-hover: #1a8cd8" in _root_block((STATIC / "app.css").read_text())
+    assert "--accent-hover: #ffa63d" in _root_block((STATIC / "app.css").read_text())
 
 
 def test_palette_matches_css():
     root = _root_block((STATIC / "app.css").read_text())
     shell = (STATIC / "shell.js").read_text()
     block = re.search(r"PALETTE\s*=\s*\{(.*?)\};", shell, re.S).group(1)
-    for key in ("bg", "surface", "line", "text", "muted", "up", "down", "accent"):
+    for key in ("bg", "card", "surface", "line", "text", "muted", "up", "down", "accent", "manage"):
         js = re.search(rf"\b{key}\s*:\s*\"(#[0-9a-fA-F]{{6}})\"", block)
         css = re.search(rf"--{key}\s*:\s*(#[0-9a-fA-F]{{6}})\s*;", root)
         assert js and css, key
@@ -103,3 +104,22 @@ def test_branding_and_only_kept_pages():
     assert {p.name for p in STATIC.glob("*.html")} == {"login.html", "cycle.html", "spot.html", "settings.html"}
     shell = (STATIC / "shell.js").read_text()
     assert '"BTC Crypto Trade and Investment"' in shell and "brand-short" in shell
+
+
+def test_no_middle_dot_or_arrow_decoration():
+    for path in [*STATIC.glob("*.html"), *STATIC.glob("*.js"), STATIC / "app.css"]:
+        assert not re.search("[\u00b7\u2192\u25b8\u25be]", path.read_text()), path.name
+
+
+def test_bottom_menu_has_icons():
+    shell = (STATIC / "shell.js").read_text()
+    icons = re.search(r"const ICONS = \{(.*?)\n\};", shell, re.S).group(1)
+    tabs = re.search(r"const TABS = (\[.*?\]);", shell).group(1)
+    assert set(re.findall(r'"(/\w+)":', icons)) == set(re.findall(r'"(/\w+)"', tabs))
+
+
+def test_cycle_js_ids_exist_in_html():
+    html = (STATIC / "cycle.html").read_text()
+    js = (STATIC / "cycle.js").read_text()
+    for ident in set(re.findall(r"\$\(\"([\w-]+)\"\)", js)):
+        assert f'id="{ident}"' in html, ident
