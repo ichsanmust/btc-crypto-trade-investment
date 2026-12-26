@@ -1,14 +1,19 @@
 // Shared page shell: navigation, REST helper, live WebSocket (topbar price), formatters.
 // Satu-satunya tempat warna di JS (spec 5.1); nilainya sama dengan token di app.css.
 export const PALETTE = {
-  bg: "#000000", surface: "#16181c", line: "#2f3336", text: "#e7e9ea", muted: "#71767b",
-  up: "#00ba7c", down: "#f4212e", accent: "#1d9bf0", manage: "#f59e0b", action: "#a855f7", sched: "#fde047",
-  grid: "rgba(231, 233, 234, 0.05)",
-  upVol: "rgba(0, 186, 124, 0.35)", downVol: "rgba(244, 33, 46, 0.35)",
+  bg: "#000000", card: "#131312", surface: "#1e1e1c", line: "#33322e", text: "#eeece6", muted: "#969187",
+  up: "#1fd17f", down: "#ff5a4f", accent: "#f7931a", manage: "#b794ff",
+  grid: "rgba(238, 236, 230, 0.05)",
+  upVol: "rgba(31, 209, 127, 0.3)", downVol: "rgba(255, 90, 79, 0.3)",
 };
 const WIB_OFFSET = 7 * 3600;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const TABS = [["/cycle", "Cycle"], ["/spot", "Spot"], ["/settings", "Setting"]];
+const ICONS = {   // menu bawah di HP (garis 24x24)
+  "/cycle": "M3 13c2.200 0 2.800-7 5.500-7s4 12 7 12 3-7 5.500-7",
+  "/spot": "M18 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0 0 4h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6M16 14h.01",
+  "/settings": "M4 7h9M19 7h1M4 17h1M11 17h9M19 7a3 3 0 1 1-6 0a3 3 0 1 1 6 0M11 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
+};
 export const APP_NAME = "BTC Crypto Trade and Investment";
 
 // ---- DOM helper ---------------------------------------------------------------
@@ -153,6 +158,16 @@ async function logout(ev) {
   }
 }
 
+function tabIcon(d) {
+  const NS = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(NS, "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  icon.append(document.createElementNS(NS, "path"));
+  icon.firstChild.setAttribute("d", d);
+  return icon;
+}
+
 /** Renders the nav into <header id="nav"> and loads the topbar price once. */
 // A click anywhere in a date field opens the calendar, not only the small icon. Typing still works.
 document.addEventListener("click", (ev) => {
@@ -170,8 +185,9 @@ export async function initShell() {
   nav.dot = el("span", { class: "nav-dot", role: "img", title: "Menyambung…", "aria-label": "Menyambung…" });
   nav.price = el("span", { class: "num nav-price", text: "—" });
   nav.priceWrap = el("span", { class: "nav-pricewrap" }, "BTC ", nav.price);
-  const tabs = (cls, label) => el("nav", { class: cls, "aria-label": label },
-    TABS.map(([href, label]) => el("a", { class: `tab${href === here ? " on" : ""}`, href, text: label })));
+  const tabs = (cls, label, icons = false) => el("nav", { class: cls, "aria-label": label },
+    TABS.map(([href, text]) => el("a", { class: `tab${href === here ? " on" : ""}`, href, "aria-current": href === here ? "page" : null },
+      icons ? tabIcon(ICONS[href]) : null, text)));
   host.replaceWith(el("header", { class: "nav", id: "nav" },
     el("span", { class: "brand", title: APP_NAME },
       el("span", { class: "brand-full", text: APP_NAME }), el("span", { class: "brand-short", text: "BTC CT&I" })),
@@ -181,7 +197,7 @@ export async function initShell() {
       nav.priceWrap,
       nav.dot,
       el("button", { class: "linkbtn", type: "button", text: "Logout", onclick: logout }))));
-  document.body.append(tabs("bottom-nav", "Menu bawah"));
+  document.body.append(tabs("bottom-nav", "Menu bawah", true));
   renderFeed();
   try {
     const p = await api("/api/price");

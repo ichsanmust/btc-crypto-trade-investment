@@ -38,22 +38,35 @@
     </div>
     <div class="legend cycle-layers" id="layers">
       <span class="cyc-group"><span class="aside-lbl">Siklus</span>
-      <button type="button" class="cyc-toggle" data-layer="dcl" title="Tanda DCL yang sudah terjadi (merah = gagal: close harian di bawah low DCL)"><span class="cyc-dot dcl"></span> DCL <span class="cyc-dot failed"></span></button>
-      <button type="button" class="cyc-toggle" data-layer="wcl" title="Tanda WCL yang sudah terjadi (WCL? = kandidat, ✕ merah = gagal: close mingguan di bawah low WCL)"><span class="cyc-dot wcl"></span> WCL</button>
+      <button type="button" class="cyc-toggle" data-layer="dcl" title="Tanda DCL yang sudah terjadi (merah = gagal: close harian di bawah low DCL)"><span class="cyc-dot dcl"></span> DCL <span class="cyc-dot failed"></span> gagal</button>
+      <button type="button" class="cyc-toggle" data-layer="wcl" title="Tanda WCL yang sudah terjadi (WCL? = kandidat, merah = gagal: close mingguan di bawah low WCL)"><span class="cyc-dot wcl"></span> WCL</button>
       <button type="button" class="cyc-toggle" data-layer="wdcl" title="Jendela DCL berikutnya dan ikon ≈ DCL"><span class="cyc-sw dcl"></span> Jendela DCL</button>
       <button type="button" class="cyc-toggle" data-layer="wwcl" title="Jendela WCL berikutnya dan ikon ≈ WCL"><span class="cyc-sw wcl"></span> Jendela WCL</button>
       <button type="button" class="cyc-toggle" data-layer="dcl60" title="DCL menurut jadwal 60 hari: tanda, tanggal, mid, dan kotak perkiraan berikutnya. Info saja, tidak dipakai sinyal"><span class="cyc-dot dcl60"></span> DCL 60 hari</button>
       <button type="button" class="cyc-toggle" data-layer="y4" title="Garis 4-year low, jendela 4-year berikutnya, dan ikon ≈ 4Y"><span class="cyc-sw y4"></span> 4-year cycle</button>
-      <button type="button" class="cyc-toggle" data-layer="phase" title="Fase 4-year: ± 3 tahun bull (low → top), ± 1 tahun bear (top → low), jendela top dan ikon ≈ TOP"><span class="cyc-sw phase"></span> Bull/bear 3+1</button></span>
+      <button type="button" class="cyc-toggle" data-layer="phase" title="Fase 4-year: ± 3 tahun bull (low ke top), ± 1 tahun bear (top ke low), jendela top dan ikon ≈ TOP"><span class="cyc-sw phase"></span> Bull/bear 3+1</button></span>
       <span class="cyc-group"><span class="aside-lbl">Sinyal</span>
       <button type="button" class="cyc-toggle" data-layer="long" title="Kotak sinyal long: saat DCL terkonfirmasi, stop low DCL, keluar close hari ke-40"><span class="cyc-sw long"></span> Sinyal long</button>
       <button type="button" class="cyc-toggle" data-layer="short" title="Kotak sinyal short, hanya di fase bear (bulan 36–51 sejak 4-year low): close harian di bawah low DCL, hari ke berapa pun; stop low DCL + 5%, keluar saat DCL berikutnya terkonfirmasi"><span class="cyc-sw short"></span> Sinyal short</button>
       <button type="button" class="cyc-toggle" data-layer="zone" title="Zona waspada: hari ke-40 siklus DCL sampai DCL berikutnya, dan jendela WCL yang sudah dimulai"><span class="cyc-sw zone"></span> Zona waspada</button></span>
-      <span class="legend-wib"><span id="guess-note"><span class="cyc-dot ghost"></span> ≈ = perkiraan (tengah jendela) · </span>waktu WIB · <span id="live-note"></span></span>
+      <span class="legend-wib"><span id="guess-note"><span class="cyc-dot ghost"></span> ≈ = perkiraan (tengah jendela). </span>Waktu WIB. <span id="live-note"></span></span>
     </div>
   </section>
+  <div class="cycle-side" id="side" hidden>
+    <section class="section" id="calc"></section>
+    <section class="section">
+      <div class="section-head"><h3>Riwayat sinyal</h3><span class="aside">sejak 2017, fee 0.1%</span></div>
+      <div class="cyc-stats" id="stats"></div>
+    </section>
+  </div>
+  <section class="section" id="detail" hidden>
+    <details class="fold">
+      <summary class="section-head"><h3>Detail siklus</h3><span class="aside">DCL, WCL, dan 4-year</span></summary>
+      <div class="sec-body" id="detail-body"></div>
+    </details>
+  </section>
   <section class="section" id="aturan">
-    <details class="cycle-guide">
+    <details class="fold">
     <summary class="section-head"><h3>Panduan</h3><span class="aside">aturan siklus, sinyal, dan ukuran posisi</span></summary>
     <div class="sec-body cycle-rules">
       <details>
@@ -99,7 +112,7 @@
         <ul>
           <li><b>Long</b> (semua fase): entry di close hari DCL terkonfirmasi. Stop = low DCL. Keluar di close hari ke-40 sejak low DCL, atau kena stop.</li>
           <li><b>Short</b> (hanya fase bear): entry di close harian pertama di bawah low DCL yang berlaku, hari ke berapa pun; hanya jebol pertama tiap DCL. Stop = low DCL + 5%. Keluar saat DCL berikutnya terkonfirmasi, atau kena stop.</li>
-          <li><b>Bulatan di chart</b>: titik entry sinyal; hijau = untung, merah = rugi, biru = masih berjalan. Arahkan kursor untuk keterangan, klik untuk menahannya terbuka.</li>
+          <li><b>Bulatan di chart</b>: titik entry sinyal; hijau = untung, merah = rugi, putih = masih berjalan. Arahkan kursor untuk keterangan, klik untuk menahannya terbuka.</li>
           <li><b>Zona waspada</b>: hari ke-40 siklus DCL sampai DCL berikutnya terkonfirmasi, dan jendela WCL yang sudah dimulai. Praktik pemilik: long berjalan di-TP penuh begitu masuk zona waspada; short dibiarkan sesuai sinyal.</li>
           <li>Riwayat 2017 sampai Des 2026 (fee 0.1%): long 102 sinyal, win 34%, PF 2.12; short 33 sinyal, win 57%, PF 3.52. Untung long datang dari sedikit tren besar; sebagian besar long kena stop.</li>
           <li>Alert Telegram (opsional, di Setting): sinyal baru, sinyal selesai, dan masuk zona waspada.</li>

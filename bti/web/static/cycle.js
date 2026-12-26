@@ -94,7 +94,8 @@ function render(keepRange) {
     while (t <= stop) { data.push({ time: t + WIB }); t += s; }
   }
   series.setData(data);
-  if (view.fresh && end) { initialRange(); renderMarkers(); scheduleOverlay(); return; }
+  // a range still being applied reads back as the library's default one: apply it again, do not keep that
+  if ((view.fresh || view.ranging) && end) { initialRange(); renderMarkers(); scheduleOverlay(); return; }
   if (range) {  // keep the view put when bars are prepended or future whitespace changes
     const add = keepRange.added || 0;
     chart.timeScale().setVisibleLogicalRange({ from: range.from + add, to: range.to + add });
@@ -117,13 +118,14 @@ function initialRange() {
   if (!view.bars.length) return;
   if (futureEnd()) view.fresh = false;
   const n = view.bars.length;
-  const tf = view.tf;
+  const tf = view.tf, turn = view.ranging = (view.ranging || 0) + 1;
   // Lightweight Charts applies its own default view on the frame after the first setData, which
   // would override a range set right now: set it two frames later.
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (tf !== view.tf) return;
+    if (tf !== view.tf || turn !== view.ranging) return;
     if (tf === "1w") chart.timeScale().fitContent();
     else chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 400), to: n + 70 });
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (view.ranging === turn) view.ranging = 0; }));
   }));
 }
 
@@ -160,9 +162,9 @@ function renderMarkers() {
     if (!w && !view.layers.dcl) continue;
     // A WCL is always a DCL too: draw both, DCL right under the bar and the WCL below it
     // (markers on the same bar stack outward in array order; the sort below is stable).
-    if (view.layers.dcl) out.push({ time: t + WIB, position: "belowBar", shape: "arrowUp", color: d.failed ? C.down : C.accent, text: w ? "DCL" : "", size: 1 });
+    if (view.layers.dcl) out.push({ time: t + WIB, position: "belowBar", shape: "arrowUp", color: d.failed ? C.down : C.text, text: w ? "DCL" : "", size: 1 });
     if (w) out.push({ time: t + WIB, position: "belowBar", shape: "arrowUp", color: w.failed ? C.down : C.manage,
-      text: (w.confirmed ? "WCL" : "WCL?") + (w.failed ? " ✕" : ""), size: 2 });
+      text: (w.confirmed ? "WCL" : "WCL?") + (w.failed ? " gagal" : ""), size: 2 });
     const bar = view.bars.find((c) => c.time === t);
     view.markerInfo.set(t, { d, w, barLow: bar ? bar.low : d.low });
   }
@@ -171,7 +173,7 @@ function renderMarkers() {
     const t = intraday ? lowestBarOfDay(s.low_ts) : barTime(s.low_ts, view.tf);
     if (t < first || t > last) continue;
     const name = s.final ? "DCL60" : "DCL60?";
-    out.push({ time: t + WIB, position: "belowBar", shape: "arrowUp", color: C.sched, size: 1,
+    out.push({ time: t + WIB, position: "belowBar", shape: "arrowUp", color: C.muted, size: 1,
       text: view.s60Text ? `${name} ${fmtDate(s.low_ts, false)}` : "" });
     if (view.s60Text && s.mid_ts) {   // size 0: text only, stacked under the arrow
       out.push({ time: t + WIB, position: "belowBar", shape: "circle", color: C.muted, size: 0, text: `mid ${fmtDate(s.mid_ts, false)}` });
@@ -231,7 +233,7 @@ function paintOverlay(host) {
     if (x1 == null || x2 == null || x2 < 0 || x1 > w) continue;
     const left = Math.max(0, x1), right = Math.min(w, x2);
     if (right - left < 1) continue;
-    const late = win.late_days > 0 ? ` · terlambat ${win.late_days} hari` : "";
+    const late = win.late_days > 0 ? `, terlambat ${win.late_days} hari` : "";
     const cls = k === "four_year" ? "y4" : k;
     if (k === "top" && win.late_days > 0 && st.cycles.length && st.cycles[st.cycles.length - 1].top_ts) {
       // window already passed: the cycle top is known, no "late" note
@@ -256,7 +258,7 @@ function paintOverlay(host) {
       "perkiraan teori, bukan prediksi"];
     if (win.late_days > 0 && k !== "top") lines.push(`jendela sudah lewat ${win.late_days} hari tanpa ${who} baru`);
     const cyc = st.cycles[st.cycles.length - 1];
-    if (k === "top" && cyc && cyc.top_ts) lines.push(`top sejauh ini: ${fmtDate(cyc.top_ts)} · ${fmtPrice(cyc.top)}`);
+    if (k === "top" && cyc && cyc.top_ts) lines.push(`top sejauh ini: ${fmtDate(cyc.top_ts)}, ${fmtPrice(cyc.top)}`);
     const node = el("div", { class: `cycle-guess ${k === "four_year" ? "y4" : k}`, style: `left:${x}px;bottom:${10 + n * 34}px`, tabindex: "0",
       "aria-label": `${k === "top" ? "Perkiraan top siklus" : `Perkiraan ${who} berikutnya`} sekitar ${fmtDate(mid)}` },
       el("span", { class: "tri" }), el("span", { class: "lbl", text: `≈ ${who}` }));
@@ -273,7 +275,7 @@ function paintOverlay(host) {
     const x = xOf(f.ts);
     if (x == null || x < 0 || x > w) continue;
     host.append(el("div", { class: "cycle-vline", style: `left:${x}px` },
-      el("span", { class: "tag", text: `4Y low ${f.date.slice(0, 4)} · ${fmtPrice(f.low)}` })));
+      el("span", { class: "tag", text: `4Y low ${f.date.slice(0, 4)}, ${fmtPrice(f.low)}` })));
   }
 }
 
@@ -300,7 +302,7 @@ function renderTip(who, when, lines, x, y) {
   tip.replaceChildren(
     el("div", { class: "tip-head" }, el("span", { class: "tip-who", text: who }),
       el("span", { class: "tip-time num", text: when })),
-    el("div", { class: "tip-body", text: lines.join(" · ") }));
+    el("div", { class: "tip-body" }, lines.map((t) => el("span", { class: "line", text: t }))));
   tip.hidden = false;
   const host = $("chart");
   const left = Math.min(x + 14, host.clientWidth - tip.offsetWidth - 8);
@@ -358,7 +360,7 @@ chart.subscribeCrosshairMove((p) => {
   ];
   if (d.translation) lines.push(`translation ${d.translation}`);
   if (d.failed) lines.push("DCL gagal: close harian di bawah low DCL sebelum DCL berikutnya");
-  if (w) lines.push(w.gap_weeks != null ? `WCL · ${fmtNum(w.gap_weeks, 1)} minggu dari WCL sebelumnya` : "WCL pertama di data");
+  if (w) lines.push(w.gap_weeks != null ? `WCL ${fmtNum(w.gap_weeks, 1)} minggu dari WCL sebelumnya` : "WCL pertama di data");
   if (w && !w.confirmed) lines.push("WCL masih kandidat");
   if (w && w.failed) lines.push("WCL gagal: close mingguan di bawah low WCL sebelum WCL berikutnya");
   if (s) lines.push(`DCL 60 hari: ${sLines.join(", ")}`);
@@ -394,8 +396,8 @@ function sizeOf(s) {
 function sizeText(s) {
   const z = sizeOf(s);
   const pct = s.side === "long" ? sizing.long : sizing.short;
-  return `ukuran (saldo ${fmtNum(sizing.balance, 0)} USDT, risiko ${fmtNum(pct, 1)}%): posisi ${fmtNum(z.pos, 0)} USDT · ` +
-    `leverage maks ${z.lev}x → margin isolated ${fmtNum(z.margin, 0)} USDT · rugi di stop ${fmtNum(z.loss, 0)} USDT` +
+  return `ukuran (saldo ${fmtNum(sizing.balance, 0)} USDT, risiko ${fmtNum(pct, 1)}%): posisi ${fmtNum(z.pos, 0)} USDT, ` +
+    `leverage maks ${z.lev}x, margin isolated ${fmtNum(z.margin, 0)} USDT, rugi di stop ${fmtNum(z.loss, 0)} USDT` +
     (z.capped ? " (dibatasi leverage maks)" : "");
 }
 function yOf(price, h) {
@@ -409,7 +411,7 @@ function signalTip(s) {
   const lines = [`entry ${fmtPrice(s.entry)}`, `stop ${fmtPrice(s.sl)} (${fmtNum(dist, 1)}% dari entry)`];
   if (s.open) {
     const r = liveR(s, view.price);
-    lines.push(`masih berjalan · ${view.price == null ? "di close harian terakhir" : `sekarang (${fmtPrice(view.price)})`} ${r >= 0 ? "+" : ""}${fmtNum(r, 2)}R`);
+    lines.push(`masih berjalan, ${view.price == null ? "di close harian terakhir" : `sekarang (${fmtPrice(view.price)})`} ${r >= 0 ? "+" : ""}${fmtNum(r, 2)}R`);
   } else {
     const pct = (s.exit / s.entry - 1) * 100 * (long ? 1 : -1);
     lines.push(`keluar ${fmtDate(s.exit_ts)} (${s.reason}) di ${fmtPrice(s.exit)}`,
@@ -495,12 +497,12 @@ function drawZones(host, st, w) {
     const left = Math.max(0, x1), right = Math.min(w, x2);
     if (right - left < 1) continue;
     host.append(el("div", { class: `cycle-zone${z.kind === "jendela WCL" ? " wcl" : ""}${right - left < 8 ? " thin" : ""}`,
-      style: `left:${left}px;width:${right - left}px`, title: `zona waspada · ${z.kind}` }));
+      style: `left:${left}px;width:${right - left}px`, title: `zona waspada, ${z.kind}` }));
   }
 }
 
 
-// ---- 4-year phases: ~3 years bull (low → top), ~1 year bear (top → next low) ----------------
+// ---- 4-year phases: ~3 years bull (low ke top), ~1 year bear (top ke low berikutnya) ----------------
 const MONTH = 30.44 * 86400;
 function fitLabel(px, ...texts) {
   // the longest text that fits the segment (about 6.5 px per character at --fs-xs, plus padding)
@@ -533,19 +535,19 @@ function drawPhases(host, st, w) {
     if (!c.final && st.now.phase === "bull") {
       // still inside the ~3-year bull: the bull runs up to today
       const m = Math.round((last - c.low_ts) / MONTH);
-      seg("bull", c.low_ts, last + STEP[view.tf], `Bull berjalan · ${m} bln · top sejauh ini ${fmtPrice(c.top)}`,
-        [`sejak 4-year low ${fmtPrice(c.low)}`, `top sejauh ini ${fmtDate(c.top_ts)} · ${fmtPrice(c.top)}`, "teori: ± 3 tahun naik"],
+      seg("bull", c.low_ts, last + STEP[view.tf], `Bull berjalan ${m} bln, top sejauh ini ${fmtPrice(c.top)}`,
+        [`sejak 4-year low ${fmtPrice(c.low)}`, `top sejauh ini ${fmtDate(c.top_ts)}, ${fmtPrice(c.top)}`, "teori: ± 3 tahun naik"],
         `Bull ${m} bln`);
       continue;
     }
     const bullM = Math.round((c.top_ts - c.low_ts) / MONTH);
-    seg("bull", c.low_ts, c.top_ts, `Bull · ${bullM} bln · ×${fmtNum(c.top / c.low, 1)}`,
+    seg("bull", c.low_ts, c.top_ts, `Bull ${bullM} bln, ×${fmtNum(c.top / c.low, 1)}`,
       [`dari 4-year low ${fmtPrice(c.low)} ke top ${fmtPrice(c.top)}`, "teori: ± 3 tahun naik", c.final ? "top final" : "top sejauh ini, bisa berubah"],
       `Bull ${bullM} bln`);
     const next = st.cycles.find((x) => x.low_ts === c.end_ts);
     if (next) {
       const bearM = Math.round((c.end_ts - c.top_ts) / MONTH);
-      seg("bear", c.top_ts, c.end_ts, `Bear · ${bearM} bln · −${fmtNum((1 - next.low / c.top) * 100, 0)}%`,
+      seg("bear", c.top_ts, c.end_ts, `Bear ${bearM} bln, −${fmtNum((1 - next.low / c.top) * 100, 0)}%`,
         [`dari top ${fmtPrice(c.top)} ke 4-year low ${fmtPrice(next.low)}`, "teori: ± 1 tahun turun"], `Bear ${bearM} bln`);
       continue;
     }
@@ -554,7 +556,7 @@ function drawPhases(host, st, w) {
     if (last <= c.top_ts) continue;
     const runM = Math.round((last - c.top_ts) / MONTH);
     const down = fmtNum((1 - nowBar.close / c.top) * 100, 0);
-    seg("bear", c.top_ts, last + STEP[view.tf], `Bear berjalan · ${runM} bln · −${down}%`,
+    seg("bear", c.top_ts, last + STEP[view.tf], `Bear berjalan ${runM} bln, −${down}%`,
       [`dari top ${fmtPrice(c.top)} sampai hari ini`, `harga sekarang ${fmtPrice(nowBar.close)}, ${down}% di bawah top`,
        "teori: ± 1 tahun turun sampai 4-year low"], `Bear ${runM} bln`);
     if (y4 && y4.end > last) {
@@ -569,7 +571,7 @@ function drawPhases(host, st, w) {
     const x = xOf(c.top_ts);
     if (x == null || x < 0 || x > w || c.top_ts < view.bars[0].time) continue;
     host.append(el("div", { class: `cycle-topline${x > w - 300 ? " flip" : ""}`, style: `left:${x}px` },
-      el("span", { class: "tag", text: `Top ${fmtDate(c.top_ts).slice(-4)} · ${fmtPrice(c.top)}${c.final ? "" : " (sejauh ini)"}` })));
+      el("span", { class: "tag", text: `Top ${fmtDate(c.top_ts).slice(-4)}, ${fmtPrice(c.top)}${c.final ? "" : " (sejauh ini)"}` })));
   }
 }
 
@@ -645,7 +647,7 @@ async function pollLive() {
     render({ added: 0 });
     const run = r.candles[r.candles.length - 1];
     setPrice(run.close);
-    $("live-note").textContent = `live · ${fmtPrice(run.close)} · diperbarui tiap 10 detik`;
+    $("live-note").textContent = `Harga live ${fmtPrice(run.close)}, diperbarui tiap 10 detik`;
   } catch {
     // keep the chart; the next poll retries. The R falls back to the last daily close.
     if (token !== view.token) return;
@@ -666,8 +668,8 @@ function setTf(tf) {
 
 
 function sizingInputs() {
-  const num = (key, step, label, unit) => {
-    const input = el("input", { type: "number", class: "cyc-num", min: "0", step, value: String(sizing[key]), "aria-label": label });
+  const num = (key, step, label) => {
+    const input = el("input", { type: "number", class: "cyc-num", inputmode: "decimal", min: "0", step, value: String(sizing[key]) });
     input.addEventListener("change", () => {
       const v = Number(input.value);
       if (!(v > 0)) { input.value = String(sizing[key]); return; }
@@ -676,48 +678,48 @@ function sizingInputs() {
       renderCard();
       scheduleOverlay();
     });
-    return el("label", { class: "cyc-field" }, el("span", { text: label }),
-      el("span", { class: "cyc-field-in" }, input, el("span", { class: "cyc-unit", text: unit })));
+    return el("label", { class: "cyc-field" }, label, input);
   };
   return el("div", { class: "cyc-calc" },
-    num("balance", "10", "Saldo", "USDT"),
-    num("long", "0.5", "Risiko long", "%"),
-    num("short", "0.5", "Risiko short", "%"));
+    num("balance", "10", "Saldo (USDT)"),
+    num("long", "0.5", "Risiko long (%)"),
+    num("short", "0.5", "Risiko short (%)"));
 }
 
 function openSignalBlock(st) {
   const open = (st.signals || []).filter((s) => s.open);
-  const cell = (label, value, sub, cls = "") => el("div", { class: "cyc-calc-cell" },
-    el("span", { class: "cyc-calc-lbl", text: label }), el("b", { class: cls, text: value }), sub ? el("span", { class: "cyc-calc-sub", text: sub }) : null);
   const blocks = open.map((s) => {
     const dist = Math.abs(s.entry - s.sl) / s.entry * 100;
     const z = sizeOf(s);
     const risk = s.side === "long" ? sizing.long : sizing.short;
-    const long = s.side === "long";
     return el("div", { class: "cyc-pos" },
       el("div", { class: "cyc-pos-head" },
-        el("span", { class: `cyc-badge ${long ? "up" : "down"}`, text: `${s.side.toUpperCase()} sejak ${fmtDate(s.entry_ts)}` }),
-        el("span", {}, `entry ${fmtPrice(s.entry)} · stop ${fmtPrice(s.sl)} `, el("span", { class: "muted", text: `(${fmtNum(dist, 1)}% dari entry)` }))),
-      el("div", { class: "cyc-calc-cells" },
-        cell("Ukuran posisi", `${fmtNum(z.pos, 0)} USDT`, z.capped ? "dibatasi leverage maks" : `${fmtNum(z.pos / sizing.balance * 100, 0)}% saldo`),
-        cell("Leverage maks", `${z.lev}x`, "likuidasi di luar stop"),
-        cell("Margin isolated", `${fmtNum(z.margin, 0)} USDT`, `${fmtNum(z.margin / sizing.balance * 100, 1)}% saldo`),
-        cell("Rugi kalau kena stop", `−${fmtNum(z.loss, 0)} USDT`, `${fmtNum(risk, 1)}% saldo`, "down")));
+        el("span", { class: `badge ${s.side === "long" ? "up" : "down"}`, text: `${s.side.toUpperCase()} sejak ${fmtDate(s.entry_ts)}` }),
+        el("span", {}, "Entry ", el("b", { text: fmtPrice(s.entry) })),
+        el("span", {}, "Stop ", el("b", { text: fmtPrice(s.sl) }), ` (${fmtNum(dist, 1)}%)`)),
+      el("div", { class: "cyc-cells tiles small" },
+        tile("Ukuran posisi", `${fmtNum(z.pos, 0)} USDT`, z.capped ? "dibatasi leverage maks" : `${fmtNum(z.pos / sizing.balance * 100, 0)}% saldo`),
+        tile("Leverage maks", `${z.lev}x`, "likuidasi di luar stop"),
+        tile("Margin isolated", `${fmtNum(z.margin, 0)} USDT`, `${fmtNum(z.margin / sizing.balance * 100, 1)}% saldo`),
+        tile("Rugi kalau kena stop", `−${fmtNum(z.loss, 0)} USDT`, `${fmtNum(risk, 1)}% saldo`, "down")));
   });
-  if (!blocks.length) blocks.push(el("div", { class: "cyc-pos-empty muted", text: "Tidak ada sinyal berjalan. Ukuran dihitung saat sinyal berikutnya muncul." }));
+  if (!blocks.length) blocks.push(el("div", { class: "note", text: "Tidak ada sinyal berjalan. Ukuran dihitung saat sinyal berikutnya muncul." }));
   const running = open.map((s) => `${s.side}${s.entry_ts}`).join();
   if (running !== view.calcFor) { view.calcFor = running; view.calcOpen = null; }   // a new signal opens it again
-  const box = el("details", { class: "cyc-signal", open: view.calcOpen ?? open.length > 0 },
-    el("summary", { class: "cyc-signal-title" }, el("span", { text: "Kalkulator posisi" }),
-      el("span", { class: "muted", text: open.length ? "isi saldo terbaru tiap ada sinyal baru · contoh, bukan saran" : "terbuka otomatis saat ada sinyal" })),
-    el("div", { class: "cyc-signal-body" }, ...blocks, sizingInputs()));
+  const box = el("details", { class: "fold cyc-signal", open: view.calcOpen ?? open.length > 0 },
+    el("summary", { class: "section-head" }, el("h3", { text: "Kalkulator posisi" }),
+      open.length ? null : el("span", { class: "aside", text: "terbuka saat ada sinyal" })),
+    el("div", { class: "sec-body" }, ...blocks, sizingInputs(),
+      el("p", { class: "note", text: "Isi saldo terbaru setiap ada sinyal baru. Contoh hitungan, bukan saran." })));
   box.firstChild.addEventListener("click", () => { view.calcOpen = !box.open; });
   return box;
 }
 
+/** `sub` = one text, or a list where every item gets its own line. */
 function tile(label, main, sub, cls = "") {
-  return el("div", { class: "cyc-tile" }, el("span", { class: "cyc-tile-lbl", text: label }),
-    el("span", { class: `cyc-tile-main ${cls}`, text: main }), el("span", { class: "cyc-tile-sub" }, ...[].concat(sub)));
+  return el("div", { class: "tile" }, el("span", { class: "tile-lbl", text: label }),
+    el("span", { class: `tile-main ${cls}`, text: main }),
+    el("span", { class: "tile-sub" }, [].concat(sub).filter(Boolean).map((x) => el("span", { class: "line" }, x))));
 }
 
 function shortWin(win) {
@@ -728,14 +730,14 @@ function openText(open) {
   return open.map((s) => {
     const r = liveR(s, view.price);
     return `${s.side.toUpperCase()} ${r >= 0 ? "+" : "−"}${fmtNum(Math.abs(r), 2)}R`;
-  }).join(" · ");
+  }).join(", ");
 }
 
 // Latest live price (null = none): refresh only the R text, so the calculator inputs keep focus.
 function setPrice(price) {
   view.price = price;
   const open = ((view.st && view.st.signals) || []).filter((s) => s.open);
-  const node = $("card").querySelector(".sig-now .cyc-tile-main");
+  const node = $("card").querySelector(".sig-now .tile-main");
   if (node && open.length) node.textContent = openText(open);
   scheduleOverlay();
 }
@@ -744,8 +746,9 @@ function renderCard() {
   const st = view.st;
   const card = $("card");
   const data = st.data || {};
+  for (const id of ["side", "detail"]) $(id).hidden = !st.ready;
   const lastDay = data.last && data.last["1d"];
-  $("data-note").textContent = "BTCUSDT spot Binance" + (lastDay ? ` · candle harian terakhir ${fmtDate(lastDay)}` : "");
+  $("data-note").textContent = "BTCUSDT spot Binance" + (lastDay ? `, data sampai ${fmtDate(lastDay)}` : "");
   if (!st.ready) {
     const msg = data.error
       ? `Gagal mengambil data dari Binance (${data.error}). Dicoba lagi otomatis.`
@@ -769,17 +772,17 @@ function renderCard() {
     " ", phase ? part(`Fase ${phase}`, phase === "bear" ? "down" : "up") : part("Fase belum diketahui", "warn"),
     `, hari ke-${n.dcl_day} sejak DCL`, n.failed ? part(" (DCL gagal)", "down") : null, ", ",
     zone ? part(`zona waspada (${zone.kind})`, "warn") : "bukan zona waspada", ".");
-  const tiles = el("div", { class: "cyc-tiles" },
-    tile("Fase 4-year", phase ? phase : "belum diketahui", `bulan ke-${n.four_year_month} · 4-year low ${shortWin(st.windows.four_year)}`,
+  const tiles = el("div", { class: "tiles" },
+    tile("Fase 4-year", phase ? phase : "belum diketahui", [`bulan ke-${n.four_year_month}`, `4-year low ${shortWin(st.windows.four_year)}`],
       phase === "bear" ? "down" : phase === "bull" ? "up" : "warn"),
-    tile("DCL", n.failed ? `hari ke-${n.dcl_day} · gagal` : `hari ke-${n.dcl_day}`,
-      `low ${fmtPrice(lastDcl.low)} · berikutnya ${shortWin(st.windows.dcl)}`, n.failed ? "down" : ""),
+    tile("DCL", n.failed ? `hari ke-${n.dcl_day}, gagal` : `hari ke-${n.dcl_day}`,
+      [`low ${fmtPrice(lastDcl.low)}`, `berikutnya ${shortWin(st.windows.dcl)}`], n.failed ? "down" : ""),
     tile("WCL", lastWcl ? `minggu ke-${n.wcl_week}` : "—",
-      lastWcl ? `berikutnya ${shortWin(st.windows.wcl)}${lastWcl.failed ? " · terakhir gagal" : ""}` : "belum ada WCL terkonfirmasi"),
+      lastWcl ? [`berikutnya ${shortWin(st.windows.wcl)}`, lastWcl.failed ? "terakhir gagal" : null] : "belum ada WCL terkonfirmasi"),
     open.length
       ? tile("Sinyal", openText(open),
-          [`muncul ${fmtDate(open[0].entry_ts)} · `, open[0].side === "long" ? `keluar ${fmtDate(open[0].dcl_ts + 40 * DAY)} atau stop` : "keluar saat DCL berikutnya atau stop",
-            zone ? el("span", { class: "warn", text: " · zona waspada" }) : null], open[0].side === "long" ? "up" : "down")
+          [`muncul ${fmtDate(open[0].entry_ts)}`, open[0].side === "long" ? `keluar ${fmtDate(open[0].dcl_ts + 40 * DAY)} atau stop` : "keluar saat DCL berikutnya atau stop",
+            zone ? el("span", { class: "warn", text: "zona waspada" }) : null], open[0].side === "long" ? "up" : "down")
       : tile("Sinyal", "tidak ada", zone ? el("span", { class: "warn", text: `zona waspada (${zone.kind})` }) : "menunggu DCL terkonfirmasi"));
 
   if (open.length) tiles.lastElementChild.classList.add("sig-now");
@@ -791,9 +794,9 @@ function renderCard() {
 
   const ss = st.signal_stats;
   const kv = (k, ...v) => [el("dt", { text: k }), el("dd", {}, ...v)];
-  const badge = (text, cls) => el("span", { class: `cyc-badge ${cls}`, text });
+  const badge = (text, cls) => el("span", { class: `badge ${cls}`, text });
   const winBits = (win, unit) => win
-    ? [`${fmtDate(win.start, false)} – ${fmtDate(win.end)} `, el("span", { class: "muted", text: `(${unit})` }),
+    ? [`${fmtDate(win.start, false)} – ${fmtDate(win.end)}`, el("span", { class: "muted", text: unit }),
        win.late_days > 0 ? badge(`terlambat ${win.late_days} hari`, "late") : null]
     : ["—"];
   const dcard = (title, status, ...rows) => el("div", { class: "cyc-dcard" },
@@ -802,18 +805,18 @@ function renderCard() {
   const ph = n.phase;
   const cycleCards = el("div", { class: "cyc-dgrid" },
     dcard("DCL", n.failed ? badge("gagal", "down") : badge("aman", "up"),
-      kv("Terakhir", `${fmtDate(lastDcl.low_ts)} · low ${fmtPrice(lastDcl.low)}`),
-      kv("Sekarang", `hari ke-${n.dcl_day}`, n.translation_so_far ? el("span", { class: "muted", text: ` · translation ${n.translation_so_far}` }) : null),
+      kv("Terakhir", `${fmtDate(lastDcl.low_ts)}, low ${fmtPrice(lastDcl.low)}`),
+      kv("Sekarang", `hari ke-${n.dcl_day}`, n.translation_so_far ? el("span", { class: "muted", text: `translation ${n.translation_so_far}` }) : null),
       kv("Berikutnya", ...winBits(st.windows.dcl, "55–75 hari"))),
     dcard("WCL", lastWcl ? (lastWcl.failed ? badge("gagal", "down") : badge("aman", "up")) : null,
-      ...(lastWcl ? [kv("Terakhir", `${fmtDate(lastWcl.low_ts)} · low ${fmtPrice(lastWcl.low)}`), kv("Sekarang", `minggu ke-${n.wcl_week}`),
+      ...(lastWcl ? [kv("Terakhir", `${fmtDate(lastWcl.low_ts)}, low ${fmtPrice(lastWcl.low)}`), kv("Sekarang", `minggu ke-${n.wcl_week}`),
         kv("Berikutnya", ...winBits(st.windows.wcl, "28–32 minggu"))] : [kv("Status", "belum ada WCL terkonfirmasi")]),
-      cand ? kv("Kandidat", `${fmtDate(cand.low_ts)} · ${fmtPrice(cand.low)}`, el("span", { class: "muted", text: " · belum terkonfirmasi" })) : []),
+      cand ? kv("Kandidat", `${fmtDate(cand.low_ts)}, low ${fmtPrice(cand.low)}`, el("span", { class: "muted", text: "belum terkonfirmasi" })) : []),
     dcard("4-year", ph ? badge(ph, ph === "bear" ? "down" : "up") : badge("fase belum diketahui", "late"),
-      kv("Low terakhir", `${fmtDate(f.ts)} · ${fmtPrice(f.low)}`),
-      kv("Sekarang", `bulan ke-${n.four_year_month}`, el("span", { class: "muted", text: " · teori 3 tahun naik + 1 tahun turun" })),
+      kv("Low terakhir", `${fmtDate(f.ts)}, low ${fmtPrice(f.low)}`),
+      kv("Sekarang", `bulan ke-${n.four_year_month}`, el("span", { class: "muted", text: "teori 3 tahun naik + 1 tahun turun" })),
       kv("Low berikutnya", ...winBits(st.windows.four_year, "48 ± 3 bulan")),
-      c4 && c4.top_ts ? kv("Top sejauh ini", `${fmtDate(c4.top_ts)} · ${fmtPrice(c4.top)}`) : [],
+      c4 && c4.top_ts ? kv("Top sejauh ini", `${fmtDate(c4.top_ts)}, ${fmtPrice(c4.top)}`) : [],
       ph ? [] : kv("Catatan", el("span", { class: "warn", text: "4-year low baru belum dimasukkan di Setting; sinyal short mati sampai diisi" }))));
   const statCard = (k) => {
     const x = ss && ss[k];
@@ -821,18 +824,14 @@ function renderCard() {
     if (!x || !x.n) return el("div", { class: "cyc-stat" }, el("span", { class: `cyc-stat-side ${cls}`, text: k.toUpperCase() }), el("span", { class: "muted", text: "belum ada sinyal" }));
     const cell = (v, l) => el("div", {}, el("b", { text: v }), el("span", { text: l }));
     return el("div", { class: "cyc-stat" }, el("span", { class: `cyc-stat-side ${cls}`, text: k.toUpperCase() }),
-      el("div", { class: "cyc-stat-cells" }, cell(String(x.n), "sinyal"), cell(`${x.win_pct}%`, "win"),
-        cell(`${x.avg_r >= 0 ? "+" : "−"}${fmtNum(Math.abs(x.avg_r), 2)}R`, "rata-rata"), cell(x.pf == null ? "-" : fmtNum(x.pf, 2), "PF")));
+      cell(String(x.n), "sinyal"), cell(`${x.win_pct}%`, "win"),
+        cell(`${x.avg_r >= 0 ? "+" : "−"}${fmtNum(Math.abs(x.avg_r), 2)}R`, "rata-rata"), cell(x.pf == null ? "—" : fmtNum(x.pf, 2), "PF"));
   };
-  const details = el("details", { class: "cyc-details" }, el("summary", { text: "Detail siklus dan riwayat sinyal" }),
-    el("h4", { class: "cyc-dtitle", text: "Siklus sekarang" }), cycleCards,
-    el("h4", { class: "cyc-dtitle", text: "Riwayat sinyal" }, el("span", { class: "muted", text: " · sejak 2017, fee 0.1%" })),
-    el("div", { class: "cyc-stats" }, statCard("long"), statCard("short")));
-  const rows = [remind, lead, tiles, openSignalBlock(st), details].filter(Boolean);
-  if (data.error) rows.push(el("div", { class: "note down", text: `Gagal mengambil data terbaru dari Binance (${data.error}); yang tampil data tersimpan terakhir.` }));
-  const wasOpen = card.querySelector("details.cyc-details")?.open;
-  card.replaceChildren(...rows);
-  if (wasOpen) card.querySelector("details.cyc-details").open = true;
+  card.replaceChildren(lead, tiles, ...[remind,
+    data.error ? el("p", { class: "cycle-err", text: `Gagal mengambil data terbaru dari Binance (${data.error}); yang tampil data tersimpan terakhir.` }) : null].filter(Boolean));
+  $("calc").replaceChildren(openSignalBlock(st));
+  $("stats").replaceChildren(statCard("long"), statCard("short"));
+  $("detail-body").replaceChildren(cycleCards);
 }
 
 async function loadState() {

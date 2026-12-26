@@ -81,5 +81,5 @@ def test_spot_chart_marks_buys_that_are_sold():
     assert "soldState(g.txs)" in js and "x.pair_left" in js
     for cls in ("sold", "part"):
         rule = re.search(rf"\.dot-entry\.dot-{cls} \{{(.*?)\}}", css).group(1)
-        assert "--accent" in rule and "--manage" in rule
+        assert "--text" in rule and "--manage" in rule
         assert f"leg-dot dot-entry dot-{cls}" in html

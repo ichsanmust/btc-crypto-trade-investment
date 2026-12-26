@@ -12,14 +12,14 @@
 <main class="page spot">
   <section class="section">
     <div class="section-head"><h3>Ringkasan BTC spot</h3>
-      <span class="aside" id="kpi-note">Indodax · BTC/IDR</span>
+      <span class="aside" id="kpi-note">Indodax BTC/IDR</span>
       <button type="button" class="btn primary" id="add">Catat transaksi</button>
     </div>
     <div class="sec-body spot-body">
-      <div class="cyc-tiles spot-kpis" id="kpis"><div class="empty">Memuat&hellip;</div></div>
-      <details class="cyc-details spot-more">
+      <div class="tiles spot-kpis" id="kpis"><div class="empty">Memuat&hellip;</div></div>
+      <details class="more">
         <summary>Rincian modal, jual beli, dan realized PNL</summary>
-        <div class="cyc-tiles spot-kpis-more" id="kpis-more"></div>
+        <div class="tiles small spot-kpis-more" id="kpis-more"></div>
       </details>
     </div>
   </section>
@@ -61,7 +61,7 @@
       <span><span class="spot-dash"></span> Harga rata-rata beli</span>
       <span id="leg-zone" hidden><span class="cyc-sw zone"></span> Zona waspada siklus</span>
       <span id="leg-sim" hidden><span class="spot-dash sim"></span> Avg simulasi DCA</span>
-      <span class="legend-wib">Klik cincin untuk menyematkan detail · waktu WIB · <span id="live-note"></span></span>
+      <span class="legend-wib">Klik penanda untuk melihat detail. Waktu WIB. <span id="live-note"></span></span>
     </div>
   </section>
   <section class="section">
@@ -72,18 +72,18 @@
     </div>
     <div role="tabpanel" id="panel-lots" aria-labelledby="tab-lots">
       <div id="lots"><div class="empty">Memuat&hellip;</div></div>
-      <p class="note spot-lots-foot" id="lots-foot"></p>
+      <p class="note spot-foot" id="lots-foot"></p>
     </div>
     <div role="tabpanel" id="panel-plan" aria-labelledby="tab-plan" hidden>
       <div class="sec-body spot-body">
-        <div class="cyc-tiles spot-dca-out" id="plan-tiles"></div>
+        <div class="tiles small spot-dca-out plan-tiles" id="plan-tiles"></div>
         <div class="actions">
           <button type="button" class="btn" id="plan-funds">Atur dana</button>
           <button type="button" class="btn" id="plan-add">Tambah level</button>
         </div>
       </div>
       <div id="plan"><div class="empty">Memuat&hellip;</div></div>
-      <p class="note spot-lots-foot" id="plan-foot"></p>
+      <p class="note spot-foot" id="plan-foot"></p>
     </div>
     <div role="tabpanel" id="panel-sim" aria-labelledby="tab-sim" hidden>
       <div class="sec-body spot-body">
@@ -95,7 +95,7 @@
             <input id="dca-price" type="text" inputmode="decimal" autocomplete="off"></div>
           <div class="field spot-dca-reset"><button type="button" class="btn" id="dca-reset">Reset</button></div>
         </div>
-        <div class="cyc-tiles spot-dca-out" id="dca-out"></div>
+        <div class="tiles small spot-dca-out" id="dca-out"></div>
         <p class="note">Hitungan tanpa fee dan hanya contoh, bukan saran investasi.</p>
       </div>
     </div>
