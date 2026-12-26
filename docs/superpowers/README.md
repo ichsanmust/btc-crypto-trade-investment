@@ -48,16 +48,16 @@ Bug fix:
 
 | Tanggal | Topik | Spec | Plan | Status | Commit |
 |---|---|---|---|---|---|
-| 2026-12-23 | Spot dan Cycle: BUY terbuka + alert target, info siklus, rencana DCA, input 4-year low | [specs/2026-12-23-spot-bantu-keputusan.md](specs/2026-12-23-spot-bantu-keputusan.md) | [plans/2026-12-23-spot-bantu-keputusan.md](plans/2026-12-23-spot-bantu-keputusan.md) | Selesai 2026-12-23, di `main` (merge `c29866b`), aktif di lokal setelah app di-restart; belum di VPS | `6b38011..24d345a` |
-| 2026-12-23 | Spot: pasangan BUY pada SELL dan realized PNL jual beli pendek | [specs/2026-12-23-spot-pasangan-jual.md](specs/2026-12-23-spot-pasangan-jual.md) | [plans/2026-12-23-spot-pasangan-jual.md](plans/2026-12-23-spot-pasangan-jual.md) | Selesai 2026-12-23, aktif di lokal; belum di VPS | `f792e56..b6b166a` (merge `1c0a295`) |
-| 2026-12-19 | Halaman Spot: pelacak BTC spot Indodax (avg buy, tanda beli/jual, PNL) | [specs/2026-12-19-spot-indodax.md](specs/2026-12-19-spot-indodax.md) | [plans/2026-12-19-spot-indodax.md](plans/2026-12-19-spot-indodax.md) | Selesai 2026-12-19, aktif di lokal; belum di VPS | `5636b71..df79d4c` (merge `c7af24a`) |
+| 2026-12-23 | Spot dan Cycle: BUY terbuka + alert target, info siklus, rencana DCA, input 4-year low | [specs/2026-12-23-spot-bantu-keputusan.md](specs/2026-12-23-spot-bantu-keputusan.md) | [plans/2026-12-23-spot-bantu-keputusan.md](plans/2026-12-23-spot-bantu-keputusan.md) | Selesai 2026-12-23, di `main` (merge `c29866b`), aktif di lokal setelah app di-restart; VPS sejak 2026-12-26 | `6b38011..24d345a` |
+| 2026-12-23 | Spot: pasangan BUY pada SELL dan realized PNL jual beli pendek | [specs/2026-12-23-spot-pasangan-jual.md](specs/2026-12-23-spot-pasangan-jual.md) | [plans/2026-12-23-spot-pasangan-jual.md](plans/2026-12-23-spot-pasangan-jual.md) | Selesai 2026-12-23, aktif di lokal; VPS sejak 2026-12-26 | `f792e56..b6b166a` (merge `1c0a295`) |
+| 2026-12-19 | Halaman Spot: pelacak BTC spot Indodax (avg buy, tanda beli/jual, PNL) | [specs/2026-12-19-spot-indodax.md](specs/2026-12-19-spot-indodax.md) | [plans/2026-12-19-spot-indodax.md](plans/2026-12-19-spot-indodax.md) | Selesai 2026-12-19, aktif di lokal; VPS sejak 2026-12-26 | `5636b71..df79d4c` (merge `c7af24a`) |
 
 ## Daftar bug fix
 
 | Tanggal | Bug | Catatan | Status | Commit |
 |---|---|---|---|---|
-| 2026-12-25 | Restore backup lama gagal, dan update VPS tetap lanjut saat backup gagal | [fixes/2026-12-25-restore-dan-update-aman.md](fixes/2026-12-25-restore-dan-update-aman.md) | Aktif di lokal sejak 2026-12-25; VPS belum | `91b9799` |
-| 2026-12-24 | Zona waspada di kartu Cycle dihitung dari candle terakhir di chart | [fixes/2026-12-24-zona-waspada-kartu-cycle.md](fixes/2026-12-24-zona-waspada-kartu-cycle.md) | Aktif di lokal sejak 2026-12-24; belum di VPS | `af46d7c` |
-| 2026-12-23 | Nominal dan jumlah BTC di Spot dicatat sebelum fee | [fixes/2026-12-23-spot-setelah-fee.md](fixes/2026-12-23-spot-setelah-fee.md) | Aktif di lokal sejak 2026-12-23; belum di VPS | `acac159` |
-| 2026-12-23 | R sinyal berjalan di halaman Cycle memakai close harian, bukan harga live | [fixes/2026-12-23-r-harga-live.md](fixes/2026-12-23-r-harga-live.md) | Aktif di lokal sejak 2026-12-23 | `64e9624` |
-| 2026-12-19 | Hardening keamanan hasil audit (header, batas login per IP, .gitignore, dependensi, systemd) | [fixes/2026-12-19-security-hardening.md](fixes/2026-12-19-security-hardening.md) | Aktif di lokal sejak 2026-12-19 | `ea5771b` |
+| 2026-12-25 | Restore backup lama gagal, dan update VPS tetap lanjut saat backup gagal | [fixes/2026-12-25-restore-dan-update-aman.md](fixes/2026-12-25-restore-dan-update-aman.md) | Aktif di lokal sejak 2026-12-25; VPS sejak 2026-12-26 | `91b9799` |
+| 2026-12-24 | Zona waspada di kartu Cycle dihitung dari candle terakhir di chart | [fixes/2026-12-24-zona-waspada-kartu-cycle.md](fixes/2026-12-24-zona-waspada-kartu-cycle.md) | Aktif di lokal sejak 2026-12-24; VPS sejak 2026-12-26 | `af46d7c` |
+| 2026-12-23 | Nominal dan jumlah BTC di Spot dicatat sebelum fee | [fixes/2026-12-23-spot-setelah-fee.md](fixes/2026-12-23-spot-setelah-fee.md) | Aktif di lokal sejak 2026-12-23; VPS sejak 2026-12-26 | `acac159` |
+| 2026-12-23 | R sinyal berjalan di halaman Cycle memakai close harian, bukan harga live | [fixes/2026-12-23-r-harga-live.md](fixes/2026-12-23-r-harga-live.md) | Aktif di lokal sejak 2026-12-23; VPS sejak 2026-12-26 | `64e9624` |
+| 2026-12-19 | Hardening keamanan hasil audit (header, batas login per IP, .gitignore, dependensi, systemd) | [fixes/2026-12-19-security-hardening.md](fixes/2026-12-19-security-hardening.md) | Aktif di lokal sejak 2026-12-19; VPS sejak 2026-12-26 | `ea5771b` |

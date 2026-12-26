@@ -1,6 +1,6 @@
 # R sinyal berjalan tidak mengikuti harga live
 
-Status: Aktif di lokal sejak 2026-12-23 (commit `64e9624`); belum di VPS
+Status: Aktif di lokal sejak 2026-12-23 (commit `64e9624`); VPS sejak 2026-12-26
 
 ## Gejala dan bukti
 

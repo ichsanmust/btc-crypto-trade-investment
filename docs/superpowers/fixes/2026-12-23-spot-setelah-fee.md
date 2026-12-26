@@ -1,6 +1,6 @@
 # Nominal dan jumlah BTC di Spot dicatat sebelum fee
 
-Status: Aktif di lokal sejak 2026-12-23; belum di VPS (commit `acac159`)
+Status: Aktif di lokal sejak 2026-12-23; VPS sejak 2026-12-26 (commit `acac159`)
 
 ## Gejala dan bukti
 

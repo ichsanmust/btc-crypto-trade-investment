@@ -1,6 +1,6 @@
 # Spot dan Cycle: bantu keputusan (usulan 1, 2, 3, 6)
 
-Status: Selesai 2026-12-23 (`6b38011..24d345a`), di `main` (merge `c29866b`), aktif di lokal setelah app di-restart; belum di VPS
+Status: Selesai 2026-12-23 (`6b38011..24d345a`), di `main` (merge `c29866b`), aktif di lokal setelah app di-restart; VPS sejak 2026-12-26
 
 ## Tujuan
 Pemilik menjual BUY tertentu saat naik dan menambah beli saat turun, tetapi app belum menunjukkan BUY mana yang masih terbuka, di hari siklus berapa ia membeli, dan berapa dana yang tersisa. Semua ini info; app tidak memasang order dan tidak menghalangi pencatatan.

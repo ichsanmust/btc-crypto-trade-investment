@@ -1,6 +1,6 @@
 # Spot: pasangan BUY pada SELL dan realized PNL jual beli pendek
 
-Status: Selesai 2026-12-23, commit `f792e56..b6b166a`; merge `1c0a295`. Aktif di lokal sejak 2026-12-23; belum di VPS
+Status: Selesai 2026-12-23, commit `f792e56..b6b166a`; merge `1c0a295`. Aktif di lokal sejak 2026-12-23; VPS sejak 2026-12-26
 
 ## Tujuan
 Pemilik sering menjual BTC sebanyak yang baru dibeli di harga lebih rendah. Realized PNL memakai rata-rata semua pembelian, jadi hasilnya minus walaupun terhadap BUY yang dijual itu untung. Realized PNL tetap benar dan tidak berubah; yang ditambah adalah info hasil jual beli pendek.
