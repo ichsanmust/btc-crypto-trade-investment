@@ -25,6 +25,12 @@ git log --oneline -- bot/cycle/detect.py
 
 ---
 
+## 2026-12-28
+
+### Dokumen
+
+- Aturan kerja: sebelum deploy, pemilik ditanya dulu mau memakai Prompt 2 sendiri atau Claude yang deploy, dan membaca data di VPS juga selalu ditanya dulu. Detail: [`CLAUDE.md`](../CLAUDE.md).
+
 ## 2026-12-26
 
 ### Perbaikan bug
