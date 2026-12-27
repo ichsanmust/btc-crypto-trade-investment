@@ -34,5 +34,9 @@
 - **Sudah di VPS:** setiap perubahan tabel, kolom, atau data wajib punya file bertanggal sampai menit di `database/update/`, dibuat dengan `.venv/bin/python scripts/db.py new <nama>` (struktur: buat migrasi Alembic dulu, lalu tambah `--revision <revisi>`). Aturan lengkap: [`database/README.md`](database/README.md).
 - Repo ini publik: file `database/init/*_full.sql.gz`, rahasia, dan transaksi pribadi tidak boleh di-commit.
 
+## Deploy dan membaca data di VPS
+- **Deploy:** setiap kali ada yang siap di-deploy, tanya pemilik repo dulu: pemilik menjalankan Prompt 2 di [`docs/prompt-agent-vps.md`](docs/prompt-agent-vps.md) sendiri, atau Claude yang deploy dari laptop dengan langkah Prompt 2 yang sama. Izin satu deploy tidak berlaku untuk deploy berikutnya.
+- **Membaca data di VPS** (database, log, status): tanya pemilik repo dulu setiap kali, walau hanya membaca.
+
 ## Test
 - Jalankan `.venv/bin/pytest` sebelum minta persetujuan merge.
