@@ -29,6 +29,7 @@ git log --oneline -- bot/cycle/detect.py
 
 ### Dokumen
 
+- Temuan audit logika, tampilan, dan pola kode, beserta usulan peningkatan, dicatat dan diurutkan menurut prioritas. Belum ada yang diperbaiki. Detail: [`bug.md`](../bug.md).
 - Aturan kerja: sebelum deploy, pemilik ditanya dulu mau memakai Prompt 2 sendiri atau Claude yang deploy, dan membaca data di VPS juga selalu ditanya dulu. Detail: [`CLAUDE.md`](../CLAUDE.md).
 
 ## 2026-12-26
