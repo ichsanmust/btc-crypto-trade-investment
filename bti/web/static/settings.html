@@ -10,9 +10,11 @@
 <body>
 <header id="nav"></header>
 <main class="page settings">
+  <h1 class="sr-only">Setting</h1>
   <div class="grid-main">
+    <div class="stack">
     <section class="section">
-      <div class="section-head"><h3>Telegram</h3><span class="aside">berlaku tanpa restart</span></div>
+      <div class="section-head"><h2>Telegram</h2><span class="aside">berlaku tanpa restart</span></div>
       <form class="sec-body" id="settings-form" novalidate>
         <div id="settings-fields"><div class="muted">Memuat&hellip;</div></div>
         <div class="actions save-bar">
@@ -21,9 +23,14 @@
         </div>
       </form>
     </section>
-    <div class="stack">
+    <section class="section">
+      <div class="section-head"><h2>Alert dan data</h2><span class="aside">diperbarui otomatis</span></div>
+      <div class="sec-body" id="alerts"><div class="muted">Memuat&hellip;</div></div>
+    </section>
+    </div>
+    <div class="stack side">
       <section class="section">
-        <div class="section-head"><h3>Tes koneksi</h3><span class="aside">memakai isi yang tersimpan</span></div>
+        <div class="section-head"><h2>Tes koneksi</h2><span class="aside">memakai isi yang tersimpan</span></div>
         <div class="sec-body">
           <div class="actions">
             <button class="btn" type="button" id="test-telegram">Tes kirim Telegram</button>
@@ -33,7 +40,7 @@
         </div>
       </section>
       <section class="section">
-        <div class="section-head" id="four-year"><h3>4-year low</h3><span class="aside" id="low-phase"></span></div>
+        <div class="section-head" id="four-year"><h2>4-year low</h2><span class="aside" id="low-phase"></span></div>
         <form class="sec-body" id="low-form" novalidate>
           <div id="low-list"><div class="muted">Memuat&hellip;</div></div>
           <div class="field">
@@ -50,7 +57,7 @@
         </form>
       </section>
       <section class="section">
-        <div class="section-head"><h3>Ganti password</h3></div>
+        <div class="section-head"><h2>Ganti password</h2></div>
         <form class="sec-body" id="password-form" novalidate>
           <div class="field">
             <div class="label-row" data-info="Password yang sekarang dipakai untuk login. Diminta supaya orang lain yang memakai browser ini tidak bisa mengganti password."><label for="pw-old">Password lama</label></div>

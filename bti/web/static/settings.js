@@ -1,6 +1,7 @@
-// Setting: Telegram bot token + chat id, Cycle Telegram alert switch, Telegram test, password change.
-import { api, busy, connectWs, el, initShell } from "/static/shell.js";
+// Setting: Telegram bot token + chat id, alert switches, sent alerts, Telegram test, 4-year lows, password change.
+import { api, busy, connectWs, el, fmtDay as day, fmtDT, fmtNum, initShell } from "/static/shell.js";
 import { infoIcon } from "/static/info.js";
+import { askAgain, keepFocus } from "/static/ui.js";
 
 const $ = (id) => document.getElementById(id);
 const view = { saved: null };
@@ -27,58 +28,76 @@ function labelRow(id, label, info) {
 }
 
 // ---- Telegram settings ----------------------------------------------------------------
-function renderSettings(s) {
-  const token = el("input", { id: "s-telegram_bot_token", name: "telegram_bot_token", type: "password",
-    autocomplete: "off", spellcheck: "false",
-    placeholder: s.telegram_bot_token_set ? `tersimpan (${s.telegram_bot_token_hint}), kosong = tidak diubah` : "123456789:ABC…" });
-  const clear = el("input", { id: "s-token-clear", name: "token_clear", type: "checkbox", disabled: !s.telegram_bot_token_set });
-  const chat = el("input", { id: "s-telegram_chat_id", name: "telegram_chat_id", type: "text", inputmode: "text",
-    autocomplete: "off", spellcheck: "false",
-    placeholder: s.telegram_chat_id_set ? "tersimpan, kosong = tidak diubah" : "contoh -1001234567890 atau @nama_channel" });
-  const clearChat = el("input", { id: "s-chat-clear", name: "chat_clear", type: "checkbox", disabled: !s.telegram_chat_id_set });
-  const alert = el("input", { id: "s-cycle_alert_telegram", name: "cycle_alert_telegram", type: "checkbox", checked: s.cycle_alert_telegram });
-  const spot = el("input", { id: "s-spot_alert_telegram", name: "spot_alert_telegram", type: "checkbox", checked: s.spot_alert_telegram });
-  $("settings-fields").replaceChildren(
+const CREDS = [
+  { key: "telegram_bot_token", label: "Token bot Telegram", what: "token", type: "password", ph: "123456789:ABC…",
+    info: "Kunci bot Telegram yang mengirim alert. Buat bot lewat @BotFather, lalu salin token yang diberikan ke sini. Jangan bagikan token ini: siapa pun yang punya bisa memakai bot-mu.",
+    set: (s) => s.telegram_bot_token_set, state: (s) => `Tersimpan, berakhiran ${s.telegram_bot_token_hint}`, empty: "Belum ada token. Buat bot lewat @BotFather." },
+  { key: "telegram_chat_id", label: "Chat id Telegram", what: "chat id", type: "text", ph: "contoh -1001234567890 atau @nama_channel",
+    info: "Tujuan pengiriman alert: chat pribadi, grup, atau channel. Isi angka (id grup diawali tanda minus) atau @nama_channel. Untuk chat pribadi, kirim /start ke bot dulu; untuk grup atau channel, masukkan bot ke sana dulu.",
+    set: (s) => s.telegram_chat_id_set, state: () => "Tersimpan", empty: "Belum ada chat id." },
+];
+const SWITCHES = [
+  { key: "cycle_alert_telegram", label: "Alert Telegram halaman Cycle", note: "Sinyal long/short, keluar posisi, zona waspada, pengingat 4-year low, data Binance macet (info saja)",
+    info: "Saklar untuk kiriman Telegram dari halaman Cycle. Kalau dimatikan, sinyal tetap tampil di halaman Cycle. Sinyal yang muncul selama saklar mati tidak dikirim susulan saat dinyalakan lagi." },
+  { key: "spot_alert_telegram", label: "Alert Telegram halaman Spot", note: "Target jual BUY, level rencana DCA tersentuh, harga Indodax macet (info saja, dicek tiap 30 detik selama aplikasi hidup)",
+    info: "Saklar untuk kiriman Telegram dari halaman Spot. Setiap target jual dan level DCA dikirim satu kali. Target atau level yang sedang tersentuh saat saklar dinyalakan langsung dikirim. Aplikasi tidak membeli atau menjual apa pun." },
+];
+
+/** One saved secret as a line with its state. mode: "" (state), "edit" (input), "delete" (asks first). */
+function renderCred(c, mode = "") {
+  const host = $(`cred-${c.key}`), saved = c.set(view.saved), id = `s-${c.key}`;
+  const button = (text, run, cls = "btn") => el("button", { type: "button", class: cls, text, onclick: run });
+  const err = el("p", { class: "error", "data-error": c.key, role: "alert" });
+  if (saved && mode !== "edit") {
+    const del = mode === "delete";
+    host.replaceChildren(
+      el("div", { class: "label-row" }, el("span", { class: "label", text: c.label }), infoIcon(c.label, c.info)),
+      el("div", { class: "cred-row" },
+        el("span", { class: "cred-state", text: del ? `Hapus ${c.what}? Alert Telegram berhenti sampai diisi lagi.` : c.state(view.saved) }),
+        el("span", { class: "actions" }, ...(del
+          ? [button("Ya, hapus", (ev) => removeCred(c, ev.currentTarget, err), "btn danger"), button("Batal", () => { renderCred(c); host.querySelector("button.btn").focus(); })]
+          : [button("Ubah", () => { renderCred(c, "edit"); $(id).focus(); }), button("Hapus", () => { renderCred(c, "delete"); host.querySelectorAll("button.btn")[1].focus(); })]))),
+      err);
+    return;
+  }
+  host.replaceChildren(labelRow(id, c.label, c.info),
     el("div", { class: "field" },
-      labelRow(token.id, "Token bot Telegram", "Kunci bot Telegram yang mengirim alert. Buat bot lewat @BotFather, lalu salin token yang diberikan ke sini. Jangan bagikan token ini: siapa pun yang punya bisa memakai bot-mu."), token,
-      el("span", { class: "hint", text: s.telegram_bot_token_set ? `Token tersimpan, berakhiran ${s.telegram_bot_token_hint}. Tidak pernah ditampilkan utuh.` : "Belum ada token. Buat bot lewat @BotFather." }),
-      el("p", { class: "error", "data-error": "telegram_bot_token" })),
-    el("label", { class: "check", for: clear.id }, clear, el("span", { text: "Hapus token tersimpan" }),
-      infoIcon("Hapus token tersimpan", "Aktifkan lalu tekan Simpan untuk menghapus token yang tersimpan. Alert Telegram berhenti sampai token diisi lagi.")),
-    el("div", { class: "field" },
-      labelRow(chat.id, "Chat id Telegram", "Tujuan pengiriman alert: chat pribadi, grup, atau channel. Isi angka (id grup diawali tanda minus) atau @nama_channel. Untuk chat pribadi, kirim /start ke bot dulu; untuk grup atau channel, masukkan bot ke sana dulu."), chat,
-      el("span", { class: "hint", text: s.telegram_chat_id_set ? "Chat id tersimpan. Isi hanya kalau mau diganti." : "Belum ada chat id." }),
-      el("p", { class: "error", "data-error": "telegram_chat_id" })),
-    el("label", { class: "check", for: clearChat.id }, clearChat, el("span", { text: "Hapus chat id tersimpan" }),
-      infoIcon("Hapus chat id tersimpan", "Aktifkan lalu tekan Simpan untuk menghapus chat id yang tersimpan. Alert Telegram berhenti sampai chat id diisi lagi.")),
-    el("label", { class: "check", for: alert.id }, alert,
-      el("span", {}, "Alert Telegram halaman Cycle", el("span", { class: "check-note", text: "Sinyal long/short, keluar posisi, zona waspada, pengingat 4-year low (info saja)" })),
-      infoIcon("Alert Telegram halaman Cycle", "Saklar untuk kiriman Telegram dari halaman Cycle. Kalau dimatikan, sinyal tetap tampil di halaman Cycle. Sinyal yang muncul selama saklar mati tidak dikirim susulan saat dinyalakan lagi.")),
-    el("p", { class: "error", "data-error": "cycle_alert_telegram" }),
-    el("label", { class: "check", for: spot.id }, spot,
-      el("span", {}, "Alert Telegram halaman Spot", el("span", { class: "check-note", text: "Target jual BUY dan level rencana DCA tersentuh (info saja, dicek tiap 30 detik selama aplikasi hidup)" })),
-      infoIcon("Alert Telegram halaman Spot", "Saklar untuk kiriman Telegram dari halaman Spot. Setiap target jual dan level DCA dikirim satu kali. Target atau level yang sedang tersentuh saat saklar dinyalakan langsung dikirim. Aplikasi tidak membeli atau menjual apa pun.")),
-    el("p", { class: "error", "data-error": "spot_alert_telegram" }));
+      el("input", { id, name: c.key, type: c.type, autocomplete: "off", spellcheck: "false", placeholder: c.ph }),
+      el("span", { class: "hint" }, saved ? "Isi yang baru lalu tekan Simpan. " : c.empty,
+        saved ? el("button", { type: "button", class: "textbtn", text: "Batal mengubah", onclick: () => { renderCred(c); host.querySelector("button.btn").focus(); } }) : null),
+      err));
+}
+
+async function removeCred(c, btn, err) {
+  await busy(btn, "Menghapus…", async () => {
+    try {
+      view.saved = await api("/api/settings", { body: { [c.key]: "" } });
+      renderCred(c);
+      $("settings-msg").textContent = `${c.what[0].toUpperCase()}${c.what.slice(1)} dihapus.`;
+    } catch (e) { err.textContent = `Gagal menghapus: ${e.message}`; }
+  });
+}
+
+function renderSettings() {
+  $("settings-fields").replaceChildren(...CREDS.map((c) => el("div", { class: "cred", id: `cred-${c.key}` })),
+    ...SWITCHES.flatMap((x) => [
+      el("label", { class: "check", for: `s-${x.key}` }, el("input", { id: `s-${x.key}`, name: x.key, type: "checkbox", checked: view.saved[x.key] }),
+        el("span", {}, x.label, el("span", { class: "check-note", text: x.note })), infoIcon(x.label, x.info)),
+      el("p", { class: "error", "data-error": x.key })]));
+  for (const c of CREDS) renderCred(c);
   $("settings-save").disabled = false;
 }
 
 async function saveSettings(ev) {
   ev.preventDefault();
-  const form = ev.currentTarget;
-  const msg = $("settings-msg");
+  const form = ev.currentTarget, msg = $("settings-msg"), changes = {};
   clearErrors(form);
   msg.textContent = "";
-  const changes = {};
-  const token = form.elements.telegram_bot_token.value.trim();
-  if (form.elements.token_clear.checked) changes.telegram_bot_token = "";
-  else if (token) changes.telegram_bot_token = token;
-  const chat = form.elements.telegram_chat_id.value.trim();
-  if (form.elements.chat_clear.checked) changes.telegram_chat_id = "";
-  else if (chat) changes.telegram_chat_id = chat;
-  const alert = form.elements.cycle_alert_telegram.checked;
-  if (alert !== view.saved.cycle_alert_telegram) changes.cycle_alert_telegram = alert;
-  const spot = form.elements.spot_alert_telegram.checked;
-  if (spot !== view.saved.spot_alert_telegram) changes.spot_alert_telegram = spot;
+  for (const c of CREDS) {
+    const input = form.elements[c.key];
+    if (input && input.value.trim()) changes[c.key] = input.value.trim();
+  }
+  for (const x of SWITCHES) if (form.elements[x.key].checked !== view.saved[x.key]) changes[x.key] = form.elements[x.key].checked;
   if (!Object.keys(changes).length) {
     msg.textContent = "Tidak ada perubahan.";
     return;
@@ -86,8 +105,8 @@ async function saveSettings(ev) {
   await busy($("settings-save"), "Menyimpan…", async () => {
     try {
       view.saved = await api("/api/settings", { body: changes });
-      renderSettings(view.saved);
-      $("settings-msg").textContent = "Tersimpan.";
+      for (const c of CREDS) if (c.key in changes) renderCred(c);
+      msg.textContent = "Tersimpan.";
     } catch (e) {
       if (!(e.status === 422 && showFieldError(form, e.message))) msg.textContent = `Gagal menyimpan: ${e.message}`;
     }
@@ -97,9 +116,33 @@ async function saveSettings(ev) {
 async function loadSettings() {
   try {
     view.saved = await api("/api/settings");
-    renderSettings(view.saved);
+    renderSettings();
   } catch (e) {
     $("settings-fields").replaceChildren(el("div", { class: "error", text: e.message }));
+  }
+}
+
+// ---- sent alerts and data sources ---------------------------------------------------------------
+const SHOWN = 5;
+let allAlerts = false;
+
+function renderAlerts(d) {
+  const when = (ts) => (ts ? `${fmtDT(ts)} WIB` : "belum ada sejak aplikasi dinyalakan");
+  const rows = allAlerts ? d.log : d.log.slice(0, SHOWN);
+  const row = (r) => el("li", {}, el("span", { text: r.title }),
+    el("span", { class: r.ok ? "muted" : "down", text: r.ok ? "terkirim" : r.tries > 1 ? `gagal ${r.tries} kali` : "gagal" }),
+    el("span", { class: "sub", text: `${fmtDT(r.ts)} WIB${r.error ? `, ${r.error}` : ""}` }));
+  keepFocus($("alerts"), () => $("alerts").replaceChildren(
+    el("dl", { class: "data-list" }, el("dt", { text: "Data Binance (Cycle)" }), el("dd", { text: when(d.data.binance) }),
+      el("dt", { text: "Harga Indodax (Spot)" }), el("dd", { text: when(d.data.indodax) })),
+    d.log.length ? el("ul", { class: "alert-log" }, rows.map(row)) : el("p", { class: "note", text: "Belum ada alert yang dikirim." }),
+    ...(d.log.length > SHOWN && !allAlerts ? [el("button", { type: "button", class: "textbtn", "data-key": "all", text: `Tampilkan semua ${d.log.length} alert`,
+      onclick: () => { allAlerts = true; renderAlerts(d); } })] : [])));
+}
+
+async function loadAlerts() {
+  try { renderAlerts(await api("/api/alerts")); } catch (e) {
+    if (!$("alerts").querySelector("dl")) $("alerts").replaceChildren(el("p", { class: "error", text: `Gagal memuat: ${e.message}` }));
   }
 }
 
@@ -144,8 +187,7 @@ async function changePassword(ev) {
 }
 
 // ---- 4-year lows ---------------------------------------------------------------------------
-const day = (ts) => new Date(ts * 1000).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const usd = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 0 });
+const usd = (v) => fmtNum(v, 0);
 
 function renderLows(d) {
   $("low-phase").textContent = d.phase ? `fase ${d.phase}` : "fase belum diketahui";
@@ -160,20 +202,24 @@ function renderLows(d) {
 }
 
 async function sendLow(btn, label, path, opts, done) {
-  $("low-error").textContent = "";
   $("low-msg").textContent = "";
   await busy(btn, label, async () => {
     try {
       renderLows(await api(`/api/cycle/four-year${path}`, opts));
       $("low-date").value = "";
+      $("low-error").textContent = "";
       $("low-msg").textContent = done;
-    } catch (e) { $("low-error").textContent = e.message; }
+    } catch (e) {
+      if (e.status !== 409) { $("low-error").textContent = e.message; return; }
+      askAgain($("low-error"), e.message, "Tetap simpan", (ev) => sendLow(ev.currentTarget, "Menyimpan…", path, { body: { ...opts.body, confirmed: true } }, done));
+    }
   });
 }
 
 function saveLow(ev) {
   ev.preventDefault();
   const date = $("low-date").value;
+  $("low-error").textContent = "";
   if (!date) { $("low-error").textContent = "Isi tanggalnya."; return; }
   sendLow($("low-save"), "Menyimpan…", "", { body: { date } }, "Tersimpan.");
 }
@@ -197,3 +243,5 @@ initShell();
 connectWs(() => {});  // topbar price and feed status only
 loadSettings();
 loadLows();
+loadAlerts();
+setInterval(() => { if (!document.hidden) loadAlerts(); }, 60000);

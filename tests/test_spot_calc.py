@@ -83,7 +83,11 @@ def test_no_live_price():
     s = summarize([buy(1, 0.01, 10_000_000)], None, 16_000)
     assert s.avg_buy_idr == 1_000_000_000
     assert s.current_value_idr is None and s.floating_pnl_idr is None and s.floating_pnl_pct is None
-    assert s.total_pnl_idr == 0
+    assert s.total_pnl_idr is None and s.total_pnl_pct is None      # unknown, not "0" (L2)
+    s = summarize([buy(1, 0.02, 20_000_000), sell(2, 0.01, 10_100_000)], None, None)
+    assert s.realized_pnl_idr == 100_000 and s.total_pnl_idr is None
+    s = summarize([buy(1, 0.01, 10_000_000), sell(2, 0.01, 10_100_000)], None, None)
+    assert s.total_pnl_idr == 100_000                               # nothing held: no price needed
 
 
 def test_decimal_inputs_and_order_independent():

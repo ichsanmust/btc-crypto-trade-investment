@@ -83,3 +83,23 @@ def test_negative_left_is_shown():
     assert v["left_idr"] == 5.0
     from tests.test_spot_calc import buy
     assert plan.plan_view({"total_idr": 5.0, "start_ts": 0}, [], [buy(1, 1, 9.0)], None)["left_idr"] == pytest.approx(-4)
+
+
+def test_partly_filled_level_still_needs_the_rest(c):  # noqa: F811
+    send(c, "PUT", "", total_idr=20_000_000, start_date="2026-01-01")
+    lv = send(c, "POST", "/levels", price_idr=1e9, amount_idr=10_000_000).json()["levels"][0]["id"]
+    post(c, quantity=0.001, executed_at="2026-01-02T00:00:00Z", plan_level_id=lv)
+    x = c.get("/api/spot/plan").json()
+    assert x["levels"][0]["filled"] is False and x["levels"][0]["rest_idr"] == 9_000_000 == x["open_need_idr"]
+    post(c, quantity=0.0089, executed_at="2026-01-03T00:00:00Z", plan_level_id=lv)      # 99% together: rounding
+    x = c.get("/api/spot/plan").json()
+    assert x["levels"][0]["filled"] is True and x["open_need_idr"] == 0
+
+
+def test_partly_filled_level_still_alerts(sf):  # noqa: F811
+    with sf() as s:
+        save_settings(s, {"spot_alert_telegram": True})
+        lv = plan.save_level(s, 1e9, 5_000_000).id
+        store.create(s, side="BUY", executed_ts=1, price_idr=1e9, quantity=0.001, plan_level_id=lv)
+    a = SpotAlerts(sf, Market(1e9), Tg())
+    assert run(a) == 1 and "Rp 4,000,000 (sisa dari Rp 5,000,000)" in a.notifier.sent[0] and run(a) == 0

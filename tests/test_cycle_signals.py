@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 
 from bti.cycle.detect import cycle_state, detect_dcl, phase_at
-from bti.cycle.signals import FEE_PCT, replay_dcl, signal_stats, swing_signals, warning_zones
+from bti.cycle.replay import replay_dcl
+from bti.cycle.signals import FEE_PCT, signal_stats, swing_signals, warning_zones
 from tests.test_cycle_detect import EVEN, TROUGHS, _poke, _random_walk, day, series
 
 BEAR = lambda ts: "bear"   # noqa: E731

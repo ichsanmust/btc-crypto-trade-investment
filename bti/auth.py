@@ -81,7 +81,7 @@ _LOGIN_LOCK = threading.Lock()
 
 def _check_length(pw: str) -> None:
     if len(pw) < MIN_PASSWORD_LEN:
-        raise ValueError(f"password must be at least {MIN_PASSWORD_LEN} characters")
+        raise ValueError(f"password minimal {MIN_PASSWORD_LEN} karakter")
 
 
 def _drop_sessions(session: Session, user_id: int, keep_token: str | None = None) -> None:
@@ -255,7 +255,7 @@ def require_user(request: Request) -> User:
     raise HTTPException(status_code=303, headers={"Location": "/login"})
 
 
-def _netloc(url: str | None) -> str | None:
+def netloc_of(url: str | None) -> str | None:
     if not url:
         return None
     parts = urlsplit(url)
@@ -268,7 +268,7 @@ def check_origin(request: Request) -> None:
     --proxy-headers, never read here."""
     if request.method not in _UNSAFE_METHODS:
         return
-    source = _netloc(request.headers.get("origin")) if "origin" in request.headers \
-        else _netloc(request.headers.get("referer"))
+    source = netloc_of(request.headers.get("origin")) if "origin" in request.headers \
+        else netloc_of(request.headers.get("referer"))
     if source is None or source != request.url.netloc.lower():
         raise HTTPException(status_code=403, detail="bad origin")

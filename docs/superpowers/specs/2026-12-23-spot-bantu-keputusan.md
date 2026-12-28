@@ -20,7 +20,7 @@ Pemilik menjual BUY tertentu saat naik dan menambah beli saat turun, tetapi app 
 ## 3. Rencana DCA dan sisa dana
 - Rencana: total dana, tanggal mulai (WIB), dan level (harga, nominal).
 - Sisa dana = total dana - (nominal + fee) BUY + nominal SELL sejak tanggal mulai.
-- BUY boleh memilih satu level; level yang dipilih minimal satu BUY dianggap terisi.
+- BUY boleh memilih satu level; level yang dipilih minimal satu BUY dianggap terisi. (Diubah 2026-12-28: terisi mulai 99% nominalnya, di bawah itu "terisi sebagian" dan sisanya tetap dihitung; lihat [`fixes/2026-12-28-validasi-transaksi-spot.md`](../fixes/2026-12-28-validasi-transaksi-spot.md).)
 - Peringatan bila nominal level yang belum terisi melebihi sisa dana.
 - Telegram sekali saat harga <= level yang belum terisi. Mengganti harga level mengaktifkan alert lagi.
 

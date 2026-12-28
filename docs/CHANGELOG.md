@@ -20,15 +20,32 @@ Setiap tanggal punya kelompok **Perbaikan bug**, **Fitur**, dan **Dokumen** (yan
 Mencari kapan suatu file berubah:
 
 ```bash
-git log --oneline -- bot/cycle/detect.py
+git log --oneline -- bti/cycle/detect.py
 ```
 
 ---
 
 ## 2026-12-28
 
+### Perbaikan bug
+- `9bd1795` Alert Cycle yang gagal terkirim dicoba lagi, dan stop yang tersentuh langsung dikabarkan tanpa menunggu candle harian tutup. Detail: [`fixes/2026-12-28-alert-cycle-terkirim.md`](superpowers/fixes/2026-12-28-alert-cycle-terkirim.md). Deploy: belum
+- `9bd1795` Total PNL kosong saat harga tidak ada, dan harga di Spot membawa jam pengambilannya. Detail: [`fixes/2026-12-28-harga-dan-pnl-jujur.md`](superpowers/fixes/2026-12-28-harga-dan-pnl-jujur.md). Deploy: belum
+- `9bd1795` Ukuran posisi di Telegram sama dengan di web, dan saldo serta risiko tersimpan di server. Detail: [`fixes/2026-12-28-ukuran-posisi-sama.md`](superpowers/fixes/2026-12-28-ukuran-posisi-sama.md). Deploy: belum
+- `9bd1795` Transaksi Spot dengan tanggal atau angka yang tidak masuk akal ditolak, transaksi kembar minta konfirmasi, dan level DCA mengenal "terisi sebagian". Detail: [`fixes/2026-12-28-validasi-transaksi-spot.md`](superpowers/fixes/2026-12-28-validasi-transaksi-spot.md). Deploy: belum
+- `9bd1795` 4-year low yang bukan hari terendah minta konfirmasi. Detail: [`fixes/2026-12-28-4-year-low-konfirmasi.md`](superpowers/fixes/2026-12-28-4-year-low-konfirmasi.md). Deploy: belum
+- `9bd1795` Halaman Spot memakai satu pembaruan ringan, dan database yang lambat tidak menahan permintaan lain. Detail: [`fixes/2026-12-28-beban-server.md`](superpowers/fixes/2026-12-28-beban-server.md). Deploy: belum
+- `a0a07e9` Tampilan: gulir di atas chart HP, form tidak hilang tanpa sengaja, fokus keyboard terjaga, gambar chart tidak menutupi sumbu harga, minus ditulis `−Rp`, tab Spot satu baris di HP, dan bulan berbahasa Indonesia. Detail: [`bug.md`](../bug.md) bagian B. Deploy: belum
+- `9674239` Temuan review sebelum merge: jawaban harga yang lambat tidak dibuang, perangkat yang lama terbuka tidak menimpa saldo dan risiko, dan stop tetap terlihat setelah candle harian berganti. Detail: tiga catatan alert, harga, dan ukuran posisi di atas. Deploy: belum
+
+### Fitur
+- `9bd1795` Telegram memberi tahu kalau data Binance atau Indodax tidak masuk selama 3 jam, dan saat masuk lagi. Deploy: belum
+- `a0a07e9` Halaman Setting menampilkan 20 alert terakhir (terkirim atau gagal, dengan alasannya) dan kapan data terakhir masuk. Token dan chat id menjadi satu baris dengan Ubah dan Hapus. Deploy: belum
+- `a0a07e9` Halaman Spot punya baris "Perlu dilihat" di atas, form lebih pendek, dan riwayat lima baris dulu di HP. Pilihan layer chart Cycle sama di semua perangkat. Deploy: belum
+
 ### Dokumen
 
+- Test dijalankan otomatis di GitHub setiap push, termasuk test perilaku JS. Detail: [`test.yml`](../.github/workflows/test.yml).
+- Temuan audit logika, tampilan, dan pola kode, beserta usulan peningkatan, dicatat dan diurutkan menurut prioritas. Detail: [`bug.md`](../bug.md).
 - Aturan kerja: sebelum deploy, pemilik ditanya dulu mau memakai Prompt 2 sendiri atau Claude yang deploy, dan membaca data di VPS juga selalu ditanya dulu. Detail: [`CLAUDE.md`](../CLAUDE.md).
 
 ## 2026-12-26

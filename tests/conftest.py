@@ -8,7 +8,7 @@ NOW = 1_797_000_000
 
 @pytest.fixture
 def session_factory():
-    engine = make_engine("sqlite://", poolclass=StaticPool)
+    engine = make_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     init_db(engine, NOW)
     return make_session_factory(engine)
 

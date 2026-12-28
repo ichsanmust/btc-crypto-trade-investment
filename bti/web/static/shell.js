@@ -4,10 +4,10 @@ export const PALETTE = {
   bg: "#000000", card: "#131312", surface: "#1e1e1c", line: "#33322e", text: "#eeece6", muted: "#969187",
   up: "#1fd17f", down: "#ff5a4f", accent: "#f7931a", manage: "#b794ff",
   grid: "rgba(238, 236, 230, 0.05)",
-  upVol: "rgba(31, 209, 127, 0.3)", downVol: "rgba(255, 90, 79, 0.3)",
 };
-const WIB_OFFSET = 7 * 3600;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+export const WIB = 7 * 3600;
+export const DAY = 86400;
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const TABS = [["/cycle", "Cycle"], ["/spot", "Spot"], ["/settings", "Setting"]];
 const ICONS = {   // menu bawah di HP (garis 24x24)
   "/cycle": "M3 13c2.200 0 2.800-7 5.500-7s4 12 7 12 3-7 5.500-7",
@@ -42,6 +42,23 @@ export function fmtNum(v, digits = 2) {
   return Number(v) < 0 ? MINUS + s : s;
 }
 
+/** Sign in front of the currency: "+Rp 78,000", "−Rp 946,018". */
+export const fmtRp = (v, plus = false) => (v == null ? "—" : `${v < 0 ? MINUS : plus && v > 0 ? "+" : ""}Rp\u00a0${fmtNum(Math.abs(v), 0)}`);
+/** Number with its sign, "+1.20" or "−1.20"; zero gets "+". */
+export const fmtSigned = (v, digits = 2) => `${v >= 0 ? "+" : ""}${fmtNum(v, digits)}`;
+
+export const pad = (n) => String(n).padStart(2, "0");
+
+/** "28 Des 2026" of a UTC day (daily candles and cycle dates). */
+export function fmtDay(ts, withYear = true) {
+  if (ts == null) return "—";
+  const d = new Date(ts * 1000);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${withYear ? ` ${d.getUTCFullYear()}` : ""}`;
+}
+/** "28 Des 2026" and "28 Des 2026 14:05" in WIB. */
+export const fmtDayWib = (ts) => fmtDay(ts + WIB);
+export const fmtDT = (ts) => `${fmtDayWib(ts)} ${fmtWib(ts)}`;
+
 export function fmtPrice(v) {
   return fmtNum(v, 1);
 }
@@ -49,7 +66,7 @@ export function fmtPrice(v) {
 /** Unix seconds (UTC) to WIB text: "HH:MM" (or "HH:MM:SS"), optionally prefixed with "13 Des ". */
 export function fmtWib(ts, withDate = false, withSeconds = false) {
   if (ts == null) return "—";
-  const d = new Date((Number(ts) + WIB_OFFSET) * 1000);
+  const d = new Date((Number(ts) + WIB) * 1000);
   const hms = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`
     + (withSeconds ? `:${String(d.getUTCSeconds()).padStart(2, "0")}` : "");
   return withDate ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hms}` : hms;
@@ -96,7 +113,7 @@ export class ApiError extends Error {
 
 /** fetch wrapper: same-origin cookies, JSON in/out, 401 sends the browser to /login. */
 export async function api(path, opts = {}) {
-  const init = { credentials: "same-origin", method: opts.method || (opts.body !== undefined ? "POST" : "GET"),
+  const init = { credentials: "same-origin", keepalive: !!opts.keepalive, method: opts.method || (opts.body !== undefined ? "POST" : "GET"),
                  headers: { Accept: "application/json", ...(opts.headers || {}) } };
   if (opts.body !== undefined) {
     init.headers["Content-Type"] = "application/json";
@@ -176,15 +193,25 @@ document.addEventListener("click", (ev) => {
   try { f.showPicker(); } catch { /* old browser: the icon still opens it */ }
 });
 
+const LAST_PAGE = "btcti.last-page";
+/** Page to open after logging in: the one that was open last. */
+export function lastPage() {
+  const p = localStorage.getItem(LAST_PAGE);
+  return TABS.some(([href]) => href === p) ? p : "/cycle";
+}
+
 export async function initShell() {
   const host = document.getElementById("nav");
   const here = location.pathname.replace(/\/+$/, "") || "/";
   const pageName = { "/cycle": "cycle", "/spot": "spot", "/settings": "settings" }[here];
-  if (pageName) document.body.classList.add("page-" + pageName);
+  if (pageName) {
+    document.body.classList.add("page-" + pageName);
+    localStorage.setItem(LAST_PAGE, here);
+  }
   nav.feed = el("span", { class: "stat", text: "Menyambung…" });
   nav.dot = el("span", { class: "nav-dot", role: "img", title: "Menyambung…", "aria-label": "Menyambung…" });
   nav.price = el("span", { class: "num nav-price", text: "—" });
-  nav.priceWrap = el("span", { class: "nav-pricewrap" }, "BTC ", nav.price);
+  nav.priceWrap = el("span", { class: "nav-pricewrap" }, "BTC/USDT ", nav.price);
   const tabs = (cls, label, icons = false) => el("nav", { class: cls, "aria-label": label },
     TABS.map(([href, text]) => el("a", { class: `tab${href === here ? " on" : ""}`, href, "aria-current": href === here ? "page" : null },
       icons ? tabIcon(ICONS[href]) : null, text)));

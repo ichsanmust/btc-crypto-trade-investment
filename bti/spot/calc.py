@@ -61,7 +61,7 @@ class Summary:
     floating_pnl_idr: float | None
     floating_pnl_pct: float | None
     realized_pnl_idr: float
-    total_pnl_idr: float
+    total_pnl_idr: float | None     # None: BTC is held but there is no price for it
     total_pnl_pct: float | None
     invested_idr: float
     total_bought_idr: float
@@ -88,7 +88,7 @@ def check_ledger(rows: Iterable[Tx]) -> None:
     held = 0.0
     for tx in ordered(rows):
         qty = float(tx.quantity)
-        if _side(tx) == "BUY":
+        if side_of(tx) == "BUY":
             held += qty
         else:
             if qty > held + TOLERANCE:
@@ -96,7 +96,7 @@ def check_ledger(rows: Iterable[Tx]) -> None:
             held = max(0.0, held - qty)
 
 
-def _side(tx: Tx) -> str:
+def side_of(tx: Tx) -> str:
     side = str(tx.side).strip().upper()
     if side not in ("BUY", "SELL"):
         raise ValueError(f"jenis transaksi tidak dikenal: {tx.side!r}")
@@ -106,7 +106,7 @@ def _side(tx: Tx) -> str:
 def pair_ids(tx: Tx) -> list[int]:
     """BUY ids a SELL was paired with (stored as "12,9"); always empty for a BUY."""
     raw = getattr(tx, "pair_buy_ids", None)
-    return [int(x) for x in raw.split(",")] if raw and _side(tx) == "SELL" else []
+    return [int(x) for x in raw.split(",")] if raw and side_of(tx) == "SELL" else []
 
 
 def match_pairs(rows: Iterable[Tx], strict: bool = False) -> Pairs:
@@ -114,12 +114,12 @@ def match_pairs(rows: Iterable[Tx], strict: bool = False) -> Pairs:
     still have is left out of the profit (`unmatched_qty`). `strict` raises PairError on a pair that cannot be;
     otherwise such a BUY is skipped."""
     rows = ordered(rows)
-    all_buys = {t.id for t in rows if _side(t) == "BUY"}
+    all_buys = {t.id for t in rows if side_of(t) == "BUY"}
     out = Pairs()
     seen: dict[int | None, tuple[int, Tx]] = {}
     for pos, tx in enumerate(rows):
         qty = float(tx.quantity)
-        if _side(tx) == "BUY":
+        if side_of(tx) == "BUY":
             seen[tx.id] = (pos, tx)
             out.left[tx.id] = qty
             continue
@@ -169,7 +169,7 @@ def summarize(rows: Iterable[Tx], live_idr: float | None, usdt_idr: float | None
     for tx in ordered(rows):
         qty, total, fee = float(tx.quantity), float(tx.total_idr), float(tx.fee_idr or 0)
         fees += fee
-        if _side(tx) == "BUY":
+        if side_of(tx) == "BUY":
             held += qty
             cost += total + fee
             invested += total + fee
@@ -196,7 +196,8 @@ def summarize(rows: Iterable[Tx], live_idr: float | None, usdt_idr: float | None
     value = held * live_idr if (holding and live_ok) else None
     floating = round(value - cost, 2) if value is not None else None
     realized = round(realized, 2)
-    total_pnl = round((floating or 0.0) + realized, 2)   # equals the two shown parts to the cent
+    # equals the two shown parts to the cent; unknown while the BTC held has no price
+    total_pnl = None if holding and floating is None else round((floating or 0.0) + realized, 2)
     return Summary(
         held_qty=round(held, 10),
         cost_basis_idr=round(cost, 2),

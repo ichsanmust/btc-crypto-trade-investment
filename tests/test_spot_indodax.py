@@ -1,6 +1,8 @@
+import asyncio
+
 import httpx
 
-from bti.spot.indodax import CANDLES_TTL, TICKER_TTL, Indodax
+from bti.spot.indodax import CANDLES_TTL, RETRY_AFTER, TICKER_TTL, Indodax
 
 
 class Clock:
@@ -54,8 +56,10 @@ async def test_ticker_failure_returns_cached_or_none():
         return httpx.Response(200, json=SUMMARIES) if state["ok"] else httpx.Response(500)
 
     ix = make(handler, clock)
-    assert await ix.ticker() == (None, None)
+    assert await ix.ticker() == (None, None) and ix.last_ok is None
     state["ok"] = True
+    assert await ix.ticker() == (None, None)                # just failed: not asked again yet
+    clock.t += RETRY_AFTER
     assert await ix.ticker() == (1500000000.0, 16000.0)
     state["ok"] = False
     clock.t += 100
@@ -163,3 +167,39 @@ async def test_candles_failure_returns_empty_then_stale_cache():
     clock.t += 100
     assert len(await ix.candles()) == 1
     assert await ix.candles("15") == []
+
+
+async def test_parallel_calls_share_one_request_and_a_failure_rests():
+    calls, clock, state = [], Clock(), {"ok": True}
+
+    async def handler(req):
+        calls.append(req.url.path)
+        await asyncio.sleep(0.01)
+        return httpx.Response(200, json=SUMMARIES) if state["ok"] else httpx.Response(500)
+
+    ix = make(handler, clock)
+    assert await asyncio.gather(*(ix.ticker() for _ in range(4))) == [(1500000000.0, 16000.0)] * 4
+    assert len(calls) == 1
+    state["ok"] = False
+    clock.t += 60
+    await asyncio.gather(*(ix.ticker() for _ in range(4)))
+    assert len(calls) == 2
+
+
+async def test_prices_keep_the_time_they_were_fetched():
+    clock, state = Clock(), {"ok": True}
+    ix = make(lambda req: httpx.Response(200, json=SUMMARIES) if state["ok"] else httpx.Response(500), clock)
+    first = await ix.prices()
+    state["ok"] = False
+    clock.t += 5 * 3600
+    assert first.at and (await ix.prices()) == first and ix.last_ok == first.at     # an old price keeps its old time
+
+
+async def test_tail_is_short():
+    seen = []
+
+    def handler(req):
+        seen.append(int(req.url.params["to"]) - int(req.url.params["from"]))
+        return httpx.Response(200, json=[row(100 * k) for k in range(1, 9)])
+    assert [c["time"] for c in await make(handler).tail("60", "IDR")] == [600, 700, 800]
+    assert seen[0] <= 86400 + 2

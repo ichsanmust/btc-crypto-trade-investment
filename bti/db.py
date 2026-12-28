@@ -9,7 +9,11 @@ class Base(DeclarativeBase):
 
 
 def make_engine(url: str, **kwargs):
-    """The app itself only gets MySQL URLs (bti.config); tests pass in-memory SQLite."""
+    """The app itself only gets MySQL URLs (bti.config); tests pass in-memory SQLite.
+    MySQL gets time limits, so a server that stops answering gives an error instead of hanging every request."""
+    if url.startswith("mysql"):
+        kwargs = {"connect_args": {"connect_timeout": 5, "read_timeout": 30, "write_timeout": 30}, "pool_timeout": 10,
+                  "pool_recycle": 3600, **kwargs}
     return create_engine(url, future=True, pool_pre_ping=not url.startswith("sqlite"), **kwargs)
 
 

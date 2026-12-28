@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from fastapi.staticfiles import StaticFiles
 
@@ -73,18 +74,54 @@ async def _home():
     return RedirectResponse("/cycle", status_code=302)
 
 
-def create_app(session_factory, hub, env, price=None, cycle=None, spot_market=None, spot_alerts=None) -> FastAPI:
+FIELDS = {"executed_at": "Waktu", "price_idr": "Harga", "quantity": "Jumlah BTC", "total_idr": "Nominal", "fee_idr": "Fee",
+          "exchange": "Exchange", "notes": "Catatan", "amount_idr": "Nominal", "target_idr": "Harga target",
+          "target_pct": "Persen untung", "start_date": "Tanggal mulai", "date": "Tanggal", "side": "Jenis",
+          "pair_buy_ids": "BUY yang dijual"}
+
+
+def _why(err: dict) -> str:
+    kind, ctx = err["type"], err.get("ctx") or {}
+    if kind == "value_error":
+        return str(ctx.get("error") or "isian tidak valid")
+    if kind == "missing":
+        return "wajib diisi"
+    if kind == "greater_than":
+        return "harus lebih dari 0"
+    if kind == "greater_than_equal":
+        return "terlalu kecil"
+    if kind in ("less_than", "less_than_equal", "finite_number"):
+        return "terlalu besar"
+    if kind in ("string_too_long", "too_long"):
+        return "terlalu panjang"
+    return "isian tidak valid"
+
+
+async def _invalid(request, exc: RequestValidationError) -> JSONResponse:
+    """One readable sentence. FastAPI's own answer repeats the input, which fails on numbers like 1e999."""
+    err = exc.errors()[0]
+    name = next((FIELDS[p] for p in reversed(err["loc"]) if p in FIELDS), None)
+    why = _why(err)
+    text = why if err["type"] == "value_error" or name is None else f"{name} {why}"
+    return JSONResponse({"detail": text[:1].upper() + text[1:] + ("" if text.endswith(".") else ".")}, status_code=422)
+
+
+def create_app(session_factory, hub, env, price=None, cycle=None, spot_market=None, spot_alerts=None,
+               watch=None, notifier=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        for svc in (price, cycle, spot_alerts):
+        for svc in (price, cycle, spot_alerts, watch):
             if svc is not None:
                 await svc.start()
         try:
             yield
         finally:
-            for svc in (spot_alerts, cycle, price):
+            for svc in (watch, spot_alerts, cycle, price):
                 if svc is not None:
                     await svc.stop()
+            for client in (app.state.spot_market, notifier):   # after the loops that use them
+                if client is not None:
+                    await client.aclose()
 
     app = FastAPI(title=APP_NAME, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.session_factory = session_factory
@@ -105,5 +142,6 @@ def create_app(session_factory, hub, env, price=None, cycle=None, spot_market=No
     app.include_router(api.router)
     app.include_router(spot_api.router)
     app.include_router(ws.router)
+    app.add_exception_handler(RequestValidationError, _invalid)
     app.add_middleware(SecurityHeaders, hsts=env.cookie_secure)
     return app

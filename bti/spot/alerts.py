@@ -15,18 +15,14 @@ from bti.models import SpotPlanLevel, SpotTransaction
 from bti.settings_store import load_settings
 from bti.spot import plan, store
 from bti.spot.lots import open_buys
-from bti.telegram_text import bold, message
+from bti.telegram_text import bold, message, rupiah as _rp, signed
 
 log = logging.getLogger(__name__)
 
 
-def _rp(v: float) -> str:
-    return f"Rp {v:,.0f}"
-
-
 def target_text(lot: dict, live: float) -> str:
-    sign = "-" if lot["pnl_idr"] < 0 else "+"
-    pnl = f"{sign}{_rp(abs(lot['pnl_idr']))} ({lot['pnl_pct']:+.2f}%)"
+    plus = "" if lot["pnl_idr"] < 0 else "+"
+    pnl = f"{plus}{_rp(lot['pnl_idr'])} ({signed(lot['pnl_pct'], '.2f')}%)"
     return message(f"Target jual BUY #{lot['id']} tersentuh",
                    [f"Harga sekarang: {bold(_rp(live))}", f"Target: {_rp(lot['target_idr'])}",
                     f"Harga beli: {_rp(lot['price_idr'])}", f"Sisa: {lot['left']:.8f} BTC"],
@@ -35,8 +31,9 @@ def target_text(lot: dict, live: float) -> str:
 
 def level_text(lv: dict, view: dict) -> str:
     left = _rp(view["left_idr"]) if view["left_idr"] is not None else "total dana belum diisi"
+    part = f" (sisa dari {_rp(lv['amount_idr'])})" if lv.get("buys") else ""
     return message(f"Harga masuk level DCA {_rp(lv['price_idr'])}",
-                   [f"Harga sekarang: {bold(_rp(view['live_idr']))}", f"Rencana beli: {_rp(lv['amount_idr'])}",
+                   [f"Harga sekarang: {bold(_rp(view['live_idr']))}", f"Rencana beli: {_rp(lv.get('rest_idr', lv['amount_idr']))}{part}",
                     f"Sisa dana rencana: {left}"])
 
 
@@ -91,7 +88,7 @@ class SpotAlerts:
         out = [(target_text(x, live), self._mark_target(x)) for x in lots
                 if x["target_reached"] and x["target_hit_ts"] is None]
         return out + [(level_text(x, view), self._mark_level(x)) for x in view["levels"]
-                      if x["reached"] and not x["buys"] and x["hit_ts"] is None]
+                      if x["reached"] and not x["filled"] and x["hit_ts"] is None]
 
     def _mark_level(self, lv: dict):
         def mark(now: int) -> None:

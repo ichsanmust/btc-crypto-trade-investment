@@ -15,8 +15,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from bti import auth, diagnostics
+from bti import alert_log, auth, diagnostics
 from bti.auth import IpLocked, LoginFailed, LoginLocked, check_origin, require_user
+from bti.cycle.fouryear import LowerLow
 from bti.settings_store import load_settings, public_settings, save_settings
 
 log = logging.getLogger(__name__)
@@ -116,8 +117,9 @@ def post_password(body: PasswordBody, request: Request, user=Depends(require_use
 
 # ---- health and price -----------------------------------------------------------
 @router.get("/health")
-async def get_health(request: Request):
-    """Public. Never raises: 503 when the database check fails."""
+def get_health(request: Request):
+    """Public. Never raises: 503 when the database check fails. A plain def, like every route here that reads the
+    database directly: it runs in the threadpool, so a slow database does not hold up the other requests."""
     st = request.app.state
     try:
         with st.session_factory() as s:
@@ -145,13 +147,13 @@ async def get_price(request: Request):
 
 # ---- settings ----------------------------------------------------------------
 @router.get("/settings", dependencies=authed)
-async def get_settings(request: Request):
+def get_settings(request: Request):
     with request.app.state.session_factory() as s:
         return public_settings(load_settings(s))
 
 
 @router.post("/settings", dependencies=mutating)
-async def post_settings(request: Request, changes: dict):
+def post_settings(request: Request, changes: dict):
     with request.app.state.session_factory() as s:
         try:
             return public_settings(save_settings(s, changes))
@@ -170,9 +172,22 @@ def _cooldown(request: Request, name: str) -> None:
 @router.post("/test/telegram", dependencies=mutating)
 async def post_test_telegram(request: Request):
     _cooldown(request, "telegram")
-    with request.app.state.session_factory() as s:
-        st = load_settings(s)
+
+    def read():
+        with request.app.state.session_factory() as s:
+            return load_settings(s)
+    st = await asyncio.to_thread(read)
     return await diagnostics.check_telegram(st.telegram_bot_token, st.telegram_chat_id)
+
+
+@router.get("/alerts", dependencies=authed)
+def get_alerts(request: Request):
+    """Last Telegram messages with their outcome, and when each data source last answered."""
+    st = request.app.state
+    with st.session_factory() as s:
+        rows = alert_log.load(s)
+    return {"log": rows, "data": {"binance": getattr(st.cycle, "last_ok", None),
+                                  "indodax": getattr(st.spot_market, "last_ok", None)}}
 
 
 # ---- Cycle page (info only) ---------------------------------------------------------
@@ -185,7 +200,7 @@ def _cycle(request: Request):
 
 @router.get("/cycle/candles", dependencies=authed)
 async def get_cycle_candles(request: Request, tf: Literal["1w", "1d", "4h", "1h"] = "1d",
-                            before: int | None = None, limit: int = Query(1000, ge=1, le=1500)):
+                            before: int | None = Query(default=None, ge=0, le=4_102_444_800), limit: int = Query(1000, ge=1, le=1500)):
     svc = _cycle(request)
     candles = await asyncio.to_thread(svc.candles, tf, before, limit)
     return [asdict(c) for c in candles]
@@ -199,6 +214,7 @@ async def get_cycle_state(request: Request):
 
 class LowBody(BaseModel):
     date: date
+    confirmed: bool = False   # set after the owner confirmed a day that is not the lowest one
 
 
 @router.get("/cycle/four-year", dependencies=authed)
@@ -210,7 +226,9 @@ async def get_four_year(request: Request):
 async def add_four_year(request: Request, body: LowBody):
     svc = _cycle(request)
     try:
-        await asyncio.to_thread(svc.add_low, body.date.isoformat())
+        await asyncio.to_thread(svc.add_low, body.date.isoformat(), body.confirmed)
+    except LowerLow as e:
+        raise HTTPException(409, str(e)) from None
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
     return await asyncio.to_thread(svc.four_year, _now())
@@ -226,4 +244,4 @@ async def remove_four_year(request: Request, day: date):
 
 @router.get("/cycle/live", dependencies=authed)
 async def get_cycle_live(request: Request, tf: Literal["1w", "1d", "4h", "1h"] = "1d"):
-    return await _cycle(request).live(tf, _now())
+    return await _cycle(request).live_page(tf, _now())
