@@ -1,6 +1,6 @@
 # Ukuran posisi di Telegram berbeda dengan di web
 
-Status: Diperbaiki, di `main` sejak 2026-12-28, belum aktif di VPS
+Status: Aktif di VPS sejak 2026-12-28
 
 Ditemukan saat audit 2026-12-28 ([`bug.md`](../../../bug.md), L5).
 

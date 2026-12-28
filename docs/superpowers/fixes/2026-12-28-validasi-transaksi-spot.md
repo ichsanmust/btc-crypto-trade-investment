@@ -1,6 +1,6 @@
 # Transaksi Spot dengan tanggal, angka, atau isi yang salah diterima
 
-Status: Diperbaiki, di `main` sejak 2026-12-28, belum aktif di VPS
+Status: Aktif di VPS sejak 2026-12-28
 
 Ditemukan saat audit 2026-12-28 ([`bug.md`](../../../bug.md), L6, L8, dan L13).
 

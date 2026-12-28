@@ -1,6 +1,6 @@
 # Temuan audit aplikasi
 
-Status: Diperbaiki, di `main` sejak 2026-12-28 (commit `9bd1795`, `a0a07e9`, dan `9674239`), belum aktif di VPS. Tanggal audit: 2026-12-28, di commit `d224d76`.
+Status: Diperbaiki dan aktif di VPS sejak 2026-12-28 (commit `9bd1795`, `a0a07e9`, dan `9674239`). Tanggal audit: 2026-12-28, di commit `d224d76`.
 
 Semua temuan (L1-L13, T1-T10, K1-K5, K7-K9) dan semua usulan di bagian D sudah dikerjakan. **K6 sengaja belum**: perlu mengubah struktur database dan hanya berguna kalau fitur pasangan dikembangkan. Catatan per bug ada di [`docs/superpowers/fixes/`](docs/superpowers/fixes/). Uraian di bawah adalah keadaan saat audit, jadi nomor barisnya mengikuti kode lama.
 

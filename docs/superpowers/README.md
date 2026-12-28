@@ -56,12 +56,12 @@ Bug fix:
 
 | Tanggal | Bug | Catatan | Status | Commit |
 |---|---|---|---|---|
-| 2026-12-28 | Alert Cycle hilang kalau Telegram gagal, dan stop baru dikabarkan setelah candle tutup | [fixes/2026-12-28-alert-cycle-terkirim.md](fixes/2026-12-28-alert-cycle-terkirim.md) | Diperbaiki, di `main` sejak 2026-12-28, belum aktif di VPS | `9bd1795`, `a0a07e9`, `9674239` |
-| 2026-12-28 | Total PNL salah tanpa harga, dan harga lama tampil seperti baru | [fixes/2026-12-28-harga-dan-pnl-jujur.md](fixes/2026-12-28-harga-dan-pnl-jujur.md) | Diperbaiki, di `main` sejak 2026-12-28, belum aktif di VPS | `9bd1795`, `a0a07e9`, `9674239` |
-| 2026-12-28 | Ukuran posisi di Telegram berbeda dengan di web | [fixes/2026-12-28-ukuran-posisi-sama.md](fixes/2026-12-28-ukuran-posisi-sama.md) | Diperbaiki, di `main` sejak 2026-12-28, belum aktif di VPS | `9bd1795`, `a0a07e9`, `9674239` |
-| 2026-12-28 | Transaksi Spot dengan tanggal, angka, atau isi yang salah diterima | [fixes/2026-12-28-validasi-transaksi-spot.md](fixes/2026-12-28-validasi-transaksi-spot.md) | Diperbaiki, di `main` sejak 2026-12-28, belum aktif di VPS | `9bd1795`, `a0a07e9` |
-| 2026-12-28 | 4-year low bisa diisi dengan tanggal yang bukan terendah | [fixes/2026-12-28-4-year-low-konfirmasi.md](fixes/2026-12-28-4-year-low-konfirmasi.md) | Diperbaiki, di `main` sejak 2026-12-28, belum aktif di VPS | `9bd1795`, `a0a07e9` |
-| 2026-12-28 | Database lambat bisa menahan aplikasi, dan halaman Spot mengirim data terlalu sering | [fixes/2026-12-28-beban-server.md](fixes/2026-12-28-beban-server.md) | Diperbaiki, di `main` sejak 2026-12-28, belum aktif di VPS | `9bd1795`, `a0a07e9` |
+| 2026-12-28 | Alert Cycle hilang kalau Telegram gagal, dan stop baru dikabarkan setelah candle tutup | [fixes/2026-12-28-alert-cycle-terkirim.md](fixes/2026-12-28-alert-cycle-terkirim.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9`, `9674239` |
+| 2026-12-28 | Total PNL salah tanpa harga, dan harga lama tampil seperti baru | [fixes/2026-12-28-harga-dan-pnl-jujur.md](fixes/2026-12-28-harga-dan-pnl-jujur.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9`, `9674239` |
+| 2026-12-28 | Ukuran posisi di Telegram berbeda dengan di web | [fixes/2026-12-28-ukuran-posisi-sama.md](fixes/2026-12-28-ukuran-posisi-sama.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9`, `9674239` |
+| 2026-12-28 | Transaksi Spot dengan tanggal, angka, atau isi yang salah diterima | [fixes/2026-12-28-validasi-transaksi-spot.md](fixes/2026-12-28-validasi-transaksi-spot.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9` |
+| 2026-12-28 | 4-year low bisa diisi dengan tanggal yang bukan terendah | [fixes/2026-12-28-4-year-low-konfirmasi.md](fixes/2026-12-28-4-year-low-konfirmasi.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9` |
+| 2026-12-28 | Database lambat bisa menahan aplikasi, dan halaman Spot mengirim data terlalu sering | [fixes/2026-12-28-beban-server.md](fixes/2026-12-28-beban-server.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9` |
 | 2026-12-25 | Restore backup lama gagal, dan update VPS tetap lanjut saat backup gagal | [fixes/2026-12-25-restore-dan-update-aman.md](fixes/2026-12-25-restore-dan-update-aman.md) | Aktif di lokal sejak 2026-12-25; VPS sejak 2026-12-26 | `91b9799` |
 | 2026-12-24 | Zona waspada di kartu Cycle dihitung dari candle terakhir di chart | [fixes/2026-12-24-zona-waspada-kartu-cycle.md](fixes/2026-12-24-zona-waspada-kartu-cycle.md) | Aktif di lokal sejak 2026-12-24; VPS sejak 2026-12-26 | `af46d7c` |
 | 2026-12-23 | Nominal dan jumlah BTC di Spot dicatat sebelum fee | [fixes/2026-12-23-spot-setelah-fee.md](fixes/2026-12-23-spot-setelah-fee.md) | Aktif di lokal sejak 2026-12-23; VPS sejak 2026-12-26 | `acac159` |
