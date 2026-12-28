@@ -1,6 +1,6 @@
 # Skala harga di chart tidak bisa digeser dengan jari
 
-Status: Diperbaiki di branch `fix/skala-harga-sentuh`, menunggu merge
+Status: Diperbaiki, belum di-deploy
 
 Dilaporkan pemilik pada 2026-12-28 dari iPhone dan tablet.
 
