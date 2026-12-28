@@ -1,4 +1,4 @@
-import { api, startBusy } from "/static/shell.js";
+import { api, lastPage, startBusy } from "/static/shell.js";
 
 const MESSAGES = {
   401: "Username atau password salah.",
@@ -21,7 +21,7 @@ form.addEventListener("submit", async (ev) => {
   if (!done) return;
   try {
     await api("/api/login", { body: { username, password }, noRedirect: true });
-    location.assign("/cycle");   // spinner stays until Cycle loads
+    location.assign(lastPage());   // spinner stays until the page loads
   } catch (e) {
     done();
     error.textContent = MESSAGES[e.status] || `Login gagal: ${e.message}`;

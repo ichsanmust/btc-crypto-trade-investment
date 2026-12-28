@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+from tests.test_spot_page import page_js
+
 STATIC = Path("bti/web/static")
 # Palet keluarga: sama dengan BTC AI Bot.
 TOKENS = {"--bg": "#000000", "--card": "#131312", "--surface": "#1e1e1c", "--line": "#33322e", "--text": "#eeece6",
@@ -77,7 +79,7 @@ def test_every_page_opens_live_feed():
 def test_cycle_layer_buttons_match_defaults():
     """Every Cycle toggle button has a layer default, and long/short signals toggle separately."""
     html = (STATIC / "cycle.html").read_text()
-    js = (STATIC / "cycle.js").read_text()
+    js = page_js("cycle")
     buttons = set(re.findall(r'data-layer="(\w+)"', html))
     defaults = dict(re.findall(r"(\w+): (true|false)", re.search(r"LAYER_DEFAULT = \{([^}]*)\}", js).group(1)))
     assert {"long", "short"} <= buttons
@@ -89,7 +91,7 @@ def test_cycle_layer_buttons_match_defaults():
 def test_cycle_layer_modes():
     """Three choices for the chart; the short one names real layers and an older saved choice stays in force."""
     html = (STATIC / "cycle.html").read_text()
-    js = (STATIC / "cycle.js").read_text()
+    js = page_js("cycle")
     assert set(re.findall(r'data-mode="(\w+)"', html)) == {"ringkas", "lengkap", "custom"}
     short = re.search(r"ringkas: \{ \.\.\..*?\]\)\)?, (.*?) \},", js).group(1)
     assert set(re.findall(r"(\w+): true", short)) == {"dcl", "long", "short", "zone"}
@@ -120,6 +122,6 @@ def test_bottom_menu_has_icons():
 
 def test_cycle_js_ids_exist_in_html():
     html = (STATIC / "cycle.html").read_text()
-    js = (STATIC / "cycle.js").read_text()
+    js = page_js("cycle")
     for ident in set(re.findall(r"\$\(\"([\w-]+)\"\)", js)):
         assert f'id="{ident}"' in html, ident

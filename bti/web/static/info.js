@@ -40,12 +40,14 @@ function show(btn, text) {
   owner = btn;
   (btn.closest("label") || btn).after(tip);  // di luar label, supaya klik di kotak tidak menggeser toggle
   tip.showPopover();
-  tip.textContent = text;  // diisi setelah tampil supaya dibacakan pembaca layar
+  // teks biasa, atau daftar [nama, penjelasan]; diisi setelah tampil supaya dibacakan pembaca layar
+  if (Array.isArray(text)) tip.replaceChildren(...text.map(([name, body]) => el("p", {}, el("b", { text: name }), ` ${body}`)));
+  else tip.textContent = text;
   place(btn);
   btn.setAttribute("aria-expanded", "true");
 }
 
-/** Tombol ikon info untuk isian `label`. */
+/** Tombol ikon info untuk isian `label`. `text`: teks, atau daftar [nama, penjelasan]. */
 export function infoIcon(label, text) {
   const btn = el("button", { class: "info", type: "button", text: "i", "aria-label": `Penjelasan ${label}`,
     "aria-expanded": "false", "aria-controls": tip.id });
