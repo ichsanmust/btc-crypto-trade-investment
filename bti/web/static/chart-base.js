@@ -15,14 +15,13 @@ function tickText(time, type) {
 
 /** `step()`: seconds per bar now, so daily and longer bars show only the date. */
 export function makeChart(host, priceFormatter, step) {
-  const chart = LWC.createChart(host, {
+  return LWC.createChart(host, {
     autoSize: true,
     layout: { background: { type: "solid", color: C.bg }, textColor: C.muted, fontFamily: FONT, fontSize: 12 },
     grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
     rightPriceScale: { borderColor: C.line, mode: LWC.PriceScaleMode.Normal },
     timeScale: { borderColor: C.line, timeVisible: true, secondsVisible: false, rightOffset: 6, tickMarkFormatter: tickText },
-    // a finger moving up or down on the plot scrolls the page; sideways and pinch still move the chart
-    handleScroll: { vertTouchDrag: false },
+    // touch keeps the library defaults, as in BTC AI Bot: turning vertTouchDrag off also stops the price scale
     crosshair: {
       mode: LWC.CrosshairMode.Normal,
       vertLine: { color: C.muted, labelBackgroundColor: C.line },
@@ -30,17 +29,6 @@ export function makeChart(host, priceFormatter, step) {
     },
     localization: { priceFormatter, timeFormatter: (t) => (step() >= DAY ? fmtDay(t) : `${fmtDay(t)} ${fmtWib(t - WIB)}`) },
   });
-  touchPriceScale(host, chart);
-  return chart;
-}
-
-// The library reads the same option for the price scale, so it is on only for a touch that starts there.
-function touchPriceScale(host, chart) {
-  host.addEventListener("touchstart", (ev) => {
-    if (ev.touches.length !== 1) return;
-    const vertTouchDrag = ev.touches[0].clientX >= host.getBoundingClientRect().right - chart.priceScale("right").width();
-    if (chart.options().handleScroll.vertTouchDrag !== vertTouchDrag) chart.applyOptions({ handleScroll: { vertTouchDrag } });
-  }, { capture: true, passive: true });
 }
 
 export function fitAll(chart) {

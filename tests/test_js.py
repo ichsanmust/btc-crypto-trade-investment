@@ -142,18 +142,7 @@ def test_modules_import_names_that_exist():
                 assert len(re.findall(rf"(?<![\w$.]){re.escape(used)}(?![\w$])", text)) > 1, f"{p.name}: {used} diimpor tapi tidak dipakai"
 
 
-def test_a_finger_on_the_price_scale_zooms_it_and_on_the_plot_scrolls_the_page():
-    src = (STATIC / "chart-base.js").read_text()
-    assert "touchPriceScale(host, chart);" in src
-    fn = re.search(r"^function touchPriceScale.*?^}", src, re.M | re.S).group()
-    code = fn + """
-      let on = false, touch;
-      const host = { addEventListener: (_, f) => { touch = f; }, getBoundingClientRect: () => ({ right: 400 }) };
-      const chart = { priceScale: () => ({ width: () => 100 }), options: () => ({ handleScroll: { vertTouchDrag: on } }),
-                      applyOptions: (o) => { on = o.handleScroll.vertTouchDrag; } };
-      touchPriceScale(host, chart);
-      const at = (...xs) => { touch({ touches: xs.map((clientX) => ({ clientX })) }); return on; };
-      console.log(JSON.stringify([at(299), at(300), at(390), at(50, 60), at(50)]));"""
-    out = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=20)
-    assert out.returncode == 0, out.stderr
-    assert json.loads(out.stdout) == [False, True, True, True, False]   # a second finger changes nothing
+def test_charts_keep_the_default_touch_behaviour():
+    # vertTouchDrag: false also stops a finger on the price scale (fixes/2026-12-28-skala-harga-sentuh.md)
+    for f in STATIC.glob("*.js"):
+        assert not re.search(r"handleScroll|handleScale|vertTouchDrag\s*:", re.sub(r"//.*", "", f.read_text())), f.name
