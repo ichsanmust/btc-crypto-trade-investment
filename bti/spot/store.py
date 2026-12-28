@@ -4,8 +4,10 @@ Amounts are after the fee, as on the Indodax receipt. BUY: quantity = BTC receiv
 SELL: quantity = BTC sold, nominal = price x quantity - fee (rupiah received)."""
 from __future__ import annotations
 
+import threading
 import time
 from decimal import ROUND_HALF_UP, Decimal
+from functools import wraps
 from types import SimpleNamespace
 
 from sqlalchemy import select
@@ -20,8 +22,28 @@ NEED_POSITIVE = "Jumlah BTC dan nominal Rp (setelah dikurangi fee) harus lebih d
 P4, P10, P2 = Decimal("0.0001"), Decimal("0.0000000001"), Decimal("0.01")
 
 
+MAX_IDR, MAX_BTC = Decimal(10) ** 15, Decimal(21_000_000)
+TOO_BIG = "Angkanya terlalu besar. Cek lagi harga, nominal, dan jumlah BTC."
+
+# Every change is checked against the whole ledger and then saved: one at a time, so two saves at once cannot both
+# pass a check that only one of them may. The app runs a single worker.
+_LEDGER_LOCK = threading.Lock()
+
+
 class TxError(ValueError):
     """Invalid input for a transaction (the API answers 422)."""
+
+
+class DuplicateTx(ValueError):
+    """The same transaction is already in the ledger: ask before saving it again."""
+
+
+def _locked(fn):
+    @wraps(fn)
+    def run(*args, **kwargs):
+        with _LEDGER_LOCK:
+            return fn(*args, **kwargs)
+    return run
 
 
 def _q(v, step: Decimal) -> Decimal:
@@ -92,16 +114,19 @@ def _amounts(side, price, qty, total, fee) -> tuple[Decimal, Decimal, Decimal]:
         qty = (Decimal(str(total)) + fee) / price
     elif total is None:
         total = Decimal(str(qty)) * price - fee
+    if max(price, Decimal(str(total)), fee) >= MAX_IDR or Decimal(str(qty)) > MAX_BTC:
+        raise TxError(TOO_BIG)      # also keeps the numbers inside the database columns
     qty, total = _q(qty, P10), _q(total, P2)
     if qty <= 0 or total <= 0:
         raise TxError(NEED_POSITIVE)
     return price, qty, total
 
 
+@_locked
 def create(s: Session, *, side: str, executed_ts: int, price_idr, quantity=None, total_idr=None,
            fee_idr=0, exchange: str | None = None, notes: str | None = None,
            pair_buy_ids: list[int] | None = None, plan_level_id: int | None = None,
-           now: int | None = None) -> SpotTransaction:
+           allow_duplicate: bool = False, now: int | None = None) -> SpotTransaction:
     price, qty, total = _amounts(side, price_idr, quantity, total_idr, fee_idr)
     ts = int(time.time()) if now is None else now
     row = SpotTransaction(
@@ -110,13 +135,19 @@ def create(s: Session, *, side: str, executed_ts: int, price_idr, quantity=None,
         pair_buy_ids=_pair(side, pair_buy_ids), plan_level_id=_level(s, side, plan_level_id),
         created_ts=ts, updated_ts=ts,
     )
-    _check([*all_rows(s), row])  # row.id is still None here
+    rows = all_rows(s)
+    same = next((r for r in rows if (r.side, r.executed_ts, r.price_idr, r.quantity)
+                 == (row.side, row.executed_ts, row.price_idr, row.quantity)), None)
+    if same is not None and not allow_duplicate:
+        raise DuplicateTx(f"Transaksi {same.side} dengan waktu, harga, dan jumlah yang sama sudah tercatat (#{same.id}).")
+    _check([*rows, row])  # row.id is still None here
     s.add(row)
     s.commit()
     s.refresh(row)
     return row
 
 
+@_locked
 def update(s: Session, tx_id: int, *, side=None, executed_ts=None, price_idr=None, quantity=None,
            total_idr=None, fee_idr=None, exchange=None, notes=None,
            pair_buy_ids: list[int] | None = None, plan_level_id: int | None = None,
@@ -180,6 +211,7 @@ def set_target(s: Session, tx_id: int, target_idr=None, pct: float | None = None
     return row
 
 
+@_locked
 def delete(s: Session, tx_id: int) -> bool:
     row = get(s, tx_id)
     if row is None:

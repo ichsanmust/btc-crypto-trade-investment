@@ -13,6 +13,8 @@ class AppSettings:
     telegram_chat_id: str = ""            # hidden the same way as the token
     cycle_alert_telegram: bool = False    # Telegram alerts of the Cycle page signals (info only)
     spot_alert_telegram: bool = False     # Telegram alerts of the Spot page: sell targets, DCA levels
+    cycle_sizing: dict | None = None      # {"balance": USDT, "long": risk %, "short": risk %}; None = never set
+    cycle_view: dict | None = None        # {"mode": ..., "layers": {name: bool}} of the Cycle chart; None = never set
 
 
 SECRET_FIELDS = {"telegram_bot_token", "telegram_chat_id"}
@@ -21,7 +23,35 @@ _TOKEN_RE = re.compile(r"^\d{5,15}:[A-Za-z0-9_-]{20,64}$")
 _CHAT_RE = re.compile(r"^(-?\d{1,20}|@[A-Za-z0-9_]{5,64})$")
 
 
+VIEW_MODES = {"ringkas", "lengkap", "custom"}
+_LAYER_RE = re.compile(r"^[a-z0-9]{1,16}$")
+SIZING_MAX = {"balance": 1e12, "long": 100, "short": 100}
+
+
+def _sizing(key: str, value) -> dict:
+    if not isinstance(value, dict) or set(value) != set(SIZING_MAX):
+        raise ValueError(f"{key}: isi saldo, risiko long, dan risiko short")
+    for k, top in SIZING_MAX.items():
+        v = value[k]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= top:
+            raise ValueError(f"{key}: {'saldo' if k == 'balance' else 'risiko ' + k} harus lebih dari 0"
+                             + ("" if k == "balance" else " dan paling besar 100%"))
+    return {k: float(value[k]) for k in SIZING_MAX}
+
+
+def _view(key: str, value) -> dict:
+    layers = value.get("layers") if isinstance(value, dict) else None
+    if (not isinstance(layers, dict) or value.get("mode") not in VIEW_MODES or len(layers) > 30
+            or not all(_LAYER_RE.match(k) and isinstance(v, bool) for k, v in layers.items())):
+        raise ValueError(f"{key}: pilihan layer tidak dikenal")
+    return {"mode": value["mode"], "layers": layers}
+
+
 def _validate(key: str, value):
+    if key == "cycle_sizing":
+        return _sizing(key, value)
+    if key == "cycle_view":
+        return _view(key, value)
     if key in _BOOL_FIELDS:
         if not isinstance(value, bool):
             raise ValueError(f"{key}: harus boolean")

@@ -3,8 +3,10 @@ from sqlalchemy.pool import StaticPool
 
 from bti.cycle.alerts import alert_events
 from bti.cycle.service import CycleService
+from bti.cycle.sizing import hit_stop
 from bti.db import init_db, make_engine, make_session_factory
-from bti.settings_store import get_state, save_settings
+from bti.market.types import Candle
+from bti.settings_store import get_state, save_settings, set_state
 from tests.conftest import NOW
 
 D = 86400
@@ -20,10 +22,11 @@ def sf():
 
 class FakeNotifier:
     def __init__(self):
-        self.sent = []
+        self.sent, self.ok = [], True
 
     async def send(self, text):
         self.sent.append(text)
+        return self.ok
 
 
 def _long(entry_ts=T, open_=False):
@@ -112,21 +115,78 @@ async def test_many_events_never_resent(sf):
     assert await svc.check_alerts(T) == 0
 
 
-async def test_failed_check_retries_same_day(sf):
+async def test_failed_sends_are_retried_and_only_those(sf):
+    """L1: one Telegram outage used to lose entry, exit and zone alerts for good."""
     svc = _service(sf, _state([_long()]))
-    svc._last_daily = lambda: T
-    calls = []
+    await svc.check_alerts(T)
+    with sf() as s:
+        save_settings(s, {"cycle_alert_telegram": True})
+    new = _long(T + 50 * D, open_=True)
+    svc.state = lambda now: _state([_long(), new], [{"kind": "hari ke-40", "start": T + 50 * D, "end": None}])
+    svc.notifier.ok = False
+    assert await svc.check_alerts(T + 50 * D) == 0 and len(svc.notifier.sent) == 2
+    with sf() as s:
+        assert f"long:{T + 50 * D}" not in get_state(s, "cycle_alerts_sent")
+    svc.notifier.ok = True
+    assert await svc.check_alerts(T + 50 * D) == 2
+    assert await svc.check_alerts(T + 50 * D) == 0 and len(svc.notifier.sent) == 4
 
-    async def boom(now):
-        calls.append(now)
-        if len(calls) == 1:
-            raise RuntimeError("db locked")
-        return 0
-    svc.check_alerts = boom
-    with pytest.raises(RuntimeError):
-        await svc._maybe_alert(T)
-    await svc._maybe_alert(T)                       # same daily candle: must try again
-    assert len(calls) == 2
+
+async def test_one_failure_does_not_resend_the_others(sf):
+    svc = _service(sf, _state([]))
+    await svc.check_alerts(T)
+    with sf() as s:
+        save_settings(s, {"cycle_alert_telegram": True})
+    svc.state = lambda now: _state([_long(open_=True)], [{"kind": "hari ke-40", "start": T, "end": None}])
+    real = svc.notifier.send
+
+    async def only_signals(text):
+        await real(text)
+        return "zona" not in text
+    svc.notifier.send = only_signals
+    assert await svc.check_alerts(T) == 1
+    svc.notifier.send = real
+    assert await svc.check_alerts(T) == 1 and "zona" in svc.notifier.sent[-1]
+
+
+class DayClient:
+    """Binance answering with one running daily candle."""
+    def __init__(self, time, low, high):
+        self.candle = Candle(time, 50000.0, high, low, 51000.0, 1.0)
+
+    async def fetch(self, interval, start=None, limit=1000):
+        return [self.candle]
+
+
+@pytest.mark.parametrize("low, sent", [(45900.0, 1), (46100.0, 0)])
+async def test_stop_touched_today_is_sent_now_and_once(sf, low, sent):
+    svc = _service(sf, {**_state([_long(open_=True)]), "data": {"last": {"1d": T + D}}})
+    with sf() as s:
+        save_settings(s, {"cycle_alert_telegram": True})
+    svc.client = DayClient(T + 2 * D, low, 51000.0)
+    now = T + 2 * D + 3600
+    await svc.check_alerts(now)                       # first run: marks what is there
+    with sf() as s:
+        set_state(s, "cycle_alerts_sent", [f"long:{T}"])
+    assert await svc.check_alerts(now) == sent
+    if not sent:
+        return
+    text = svc.notifier.sent[-1]
+    assert "LONG selesai: \u22121.00R" in text and "kena stop" in text and "46,000" in text
+    closed = {**_long(open_=True), "open": False, "exit_ts": T + 2 * D, "exit": 46000.0, "r": -1.0, "reason": "stop"}
+    svc.state = lambda n: _state([closed])            # the candle closed: the same exit, already sent
+    assert await svc.check_alerts(T + 3 * D + 60) == 0
+
+
+async def test_live_stop_waits_for_missing_days_and_skips_the_entry_day(sf):
+    sig = _long(open_=True)
+    svc = _service(sf, None)
+    svc.client = DayClient(T + 5 * D, 1.0, 51000.0)
+    state = {**_state([sig]), "data": {"last": {"1d": T + D}}}
+    assert (await svc._with_live_stops(state, T + 5 * D + 60))[0]["open"]      # days 2-4 not stored yet
+    assert not hit_stop(sig, Candle(T, 1.0, 1.0, 1.0, 1.0, 1.0))               # the entry candle itself
+    short = {**sig, "side": "short", "sl": 52000.0}
+    assert hit_stop(short, Candle(T + D, 1.0, 52000.0, 1.0, 1.0, 1.0)) and not hit_stop(short, Candle(T + D, 1.0, 51999.0, 1.0, 1.0, 1.0))
 
 
 def test_event_time_is_when_it_happened():
@@ -149,10 +209,14 @@ async def test_old_new_events_marked_not_sent(sf):
 
 
 def test_alert_max_leverage_and_size():
-    from bti.cycle.alerts import max_leverage
+    from bti.cycle.sizing import liquidation, max_leverage, position_pct
     assert max_leverage(50000, 46000) == 10          # stop 8%: 1/(0.08+0.005) = 11.7, capped at 10
     assert max_leverage(47625, 40833) == 6           # stop 14.3%: 1/0.148 = 6.7
     assert max_leverage(100, 104) == 10 and max_leverage(100, 130) == 3   # short side too: 1/0.305
     wide = dict(_long(), sl=40833.0, entry=47625.0)
     text = _texts(alert_events(_state([wide])))[f"long:{T}"]
-    assert "Leverage maks: 6x" in text and "Ukuran posisi: 7% saldo" in text
+    assert "Leverage maks: 6x" in text and "Ukuran posisi: 14% saldo (rugi 2% saldo" in text   # same default as the page
+    own = _texts(alert_events(_state([wide]), sizing={"long": 1.0}))[f"long:{T}"]
+    assert "Ukuran posisi: 7% saldo (rugi 1% saldo" in own
+    assert position_pct(50000, 46000, 100) == 1000      # never more than the highest leverage (10x)
+    assert liquidation("long", 100, 10) == pytest.approx(90.5) and liquidation("short", 100, 10) == pytest.approx(109.5)

@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from bisect import bisect_right
 
-from bti.cycle.detect import DAY, DCL_MIN_DAYS
-from bti.cycle.signals import Replay
+from bti.cycle.replay import DCL_MIN_DAYS, Replay
 from bti.market.types import Candle
+
+DAY = 86400
 
 
 def day_at(daily: list[Candle], rep: Replay, ts: int) -> dict | None:

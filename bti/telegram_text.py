@@ -21,6 +21,21 @@ def with_app(html: str) -> str:
     return f"{bold(APP_NAME)}\n{html}"
 
 
+MINUS = "\u2212"   # the same minus as the web pages
+
+
+def signed(v: float, spec: str) -> str:
+    return format(v, "+" + spec).replace("-", MINUS)
+
+
+def rupiah(v: float) -> str:
+    return (MINUS if v < 0 else "") + f"Rp {abs(v):,.0f}"
+
+
+def clock(ts: int) -> str:
+    return f"{day(ts)} {datetime.fromtimestamp(ts, WIB):%H:%M} WIB"
+
+
 def day(ts: int) -> str:
     d = datetime.fromtimestamp(ts, WIB)
     return f"{d.day} {MONTHS[d.month - 1]} {d.year}"

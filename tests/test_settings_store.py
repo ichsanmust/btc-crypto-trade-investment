@@ -38,3 +38,17 @@ def test_state(session):
     set_state(session, "x", {"a": 1})
     set_state(session, "x", [1, 2])
     assert get_state(session, "x") == [1, 2]
+
+
+def test_cycle_sizing_and_view_are_checked(session):
+    ok = {"balance": 500, "long": 1.5, "short": 0.5}
+    assert save_settings(session, {"cycle_sizing": ok}).cycle_sizing == ok
+    for bad in ({"balance": 0, "long": 1, "short": 1}, {"balance": 1}, {**ok, "long": 101}, {**ok, "long": True}, 5,
+                {**ok, "short": float("nan")}, {**ok, "x": 1}):
+        with pytest.raises(ValueError, match="cycle_sizing"):
+            save_settings(session, {"cycle_sizing": bad})
+    view = {"mode": "custom", "layers": {"dcl": True, "wcl": False}}
+    assert save_settings(session, {"cycle_view": view}).cycle_view == view
+    for bad in ({"mode": "x", "layers": {}}, {"mode": "custom"}, {"mode": "custom", "layers": {"dcl": 1}}, []):
+        with pytest.raises(ValueError, match="cycle_view"):
+            save_settings(session, {"cycle_view": bad})

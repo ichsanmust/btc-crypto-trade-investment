@@ -1,4 +1,4 @@
-"""WS /ws: forwards every EventHub message as {type, data} to a logged-in browser ."""
+"""WS /ws: forwards every EventHub message as {type, data} to a logged-in browser."""
 from __future__ import annotations
 
 import asyncio
@@ -8,7 +8,7 @@ import time
 import anyio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from bti.auth import COOKIE_NAME, _netloc, user_for_token
+from bti.auth import COOKIE_NAME, netloc_of, user_for_token
 
 log = logging.getLogger(__name__)
 
@@ -47,10 +47,10 @@ async def _until_disconnect(ws: WebSocket) -> None:
 async def websocket_endpoint(ws: WebSocket) -> None:
     await ws.accept()  # accept first so the browser sees the close code
     origin = ws.headers.get("origin")
-    if origin is not None and _netloc(origin) != ws.url.netloc.lower():
+    if origin is not None and netloc_of(origin) != ws.url.netloc.lower():
         await ws.close(CLOSE_BAD_ORIGIN)
         return
-    if not _authorized(ws):
+    if not await asyncio.to_thread(_authorized, ws):
         await ws.close(CLOSE_UNAUTHORIZED)
         return
     hub = ws.app.state.hub

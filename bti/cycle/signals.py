@@ -1,8 +1,7 @@
 """Swing signals from the DCL cycle (spec 2026-12-19-cycle-sinyal). Info only, never traded.
 
-replay_dcl walks the daily candles one day at a time, exactly as the live page would have seen them:
-a DCL confirmation that later moves (daily close under its low before day 40) still counts as a
-signal that was shown, and here it ends at its stop.
+A DCL confirmation that later moves (see replay.replay_dcl) still counts as a signal that was shown, and
+here it ends at its stop.
 
 Long:  entry = close of the DCL confirmation day; stop = DCL low (hit when a daily low <= stop);
        exit = close of day 40 after the DCL low, or the stop.
@@ -16,57 +15,12 @@ A stop and an exit on the same candle count as the stop.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
-from bti.cycle.detect import DCL_MIN_DAYS, FIRST_DCL_DAYS, _argmin, _cross_up, _sma
+from bti.cycle.replay import DCL_MIN_DAYS, Replay
 from bti.market.types import Candle
 
 SHORT_STOP = 1.05   # short stop = DCL low x 1.05
 FEE_PCT = 0.1       # round trip, % of the entry; only in the summary
-
-
-@dataclass
-class Replay:
-    pts: list[tuple[int, int | None]]            # final DCLs (low idx, confirm idx)
-    confirms: list[tuple[int, int]]              # every confirmation, also ones that moved later
-    active: list[tuple[int, int] | None]         # confirmed DCL in force on day i, known on day i
-
-
-def replay_dcl(daily: list[Candle]) -> Replay:
-    n = len(daily)
-    if n < FIRST_DCL_DAYS:
-        return Replay([], [], [None] * n)
-    lows = [c.low for c in daily]
-    closes = [c.close for c in daily]
-    sma = _sma(closes)
-    first = _argmin(lows, 0, FIRST_DCL_DAYS - 1)
-    first_conf = next((i for i in range(first + 1, n) if _cross_up(closes, sma, i)), None)
-    if first_conf is None:
-        return Replay([(first, None)], [], [None] * n)
-    pts: list[tuple[int, int | None]] = [(first, first_conf)]
-    confirms: list[tuple[int, int]] = [(first, first_conf)]
-    active: list[tuple[int, int] | None] = [None] * n
-    starts = [0]                     # candidate-window start each DCL was found from
-    ws = first + DCL_MIN_DAYS        # candidate window for the next DCL starts here
-    i = first + 1                    # scan only moves forward; the window may start before i
-    while i < n:
-        m0, c0 = pts[-1] if pts else (None, None)
-        if m0 is not None and c0 < i < m0 + DCL_MIN_DAYS and closes[i] < lows[m0]:
-            # a daily close under the last DCL low within 40 days of it: that low was not the cycle
-            # low. The DCL moves: drop it and search again from where it was found.
-            pts.pop()
-            ws = starts.pop()
-        if i >= ws:
-            m = _argmin(lows, ws, i)     # lowest low since ws, known at day i
-            if m < i and _cross_up(closes, sma, i):
-                pts.append((m, i))
-                confirms.append((m, i))
-                starts.append(ws)
-                ws = m + DCL_MIN_DAYS
-        if pts and pts[-1][1] is not None and pts[-1][1] <= i:
-            active[i] = pts[-1]          # type: ignore[assignment]
-        i += 1
-    return Replay(pts, confirms, active)
 
 
 def _signal(daily, side, m, i, sl, stop_hit, exit_at, exit_reason) -> dict:

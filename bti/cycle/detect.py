@@ -9,13 +9,13 @@ from calendar import monthrange
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 
+from bti.cycle.replay import DCL_MIN_DAYS, FIRST_DCL_DAYS, Replay, argmax, argmin, replay_dcl
+from bti.cycle.sizing import plan_of
+from bti.cycle.signals import signal_stats, swing_signals, warning_zones
 from bti.market.types import Candle
 
 DAY = 86400
 WEEK = 7 * DAY
-DCL_MIN_DAYS = 40      # search for the next low starts this many days after the previous DCL
-SMA_LEN = 10
-FIRST_DCL_DAYS = 75    # first DCL = lowest low in the first 75 days of data
 TRANSLATION_DAY = 30   # top before day 30 = left translation
 WCL_MIN_WEEKS = 22
 WCL_MAX_WEEKS = 40
@@ -66,48 +66,9 @@ class DCL60:
     final: bool                 # False while its search window (day 80) has not closed yet
 
 
-def _sma(closes: list[float]) -> list[float | None]:
-    out: list[float | None] = [None] * len(closes)
-    run = 0.0
-    for i, c in enumerate(closes):
-        run += c
-        if i >= SMA_LEN:
-            run -= closes[i - SMA_LEN]
-        if i >= SMA_LEN - 1:
-            out[i] = run / SMA_LEN
-    return out
-
-
-def _argmin(lows: list[float], a: int, b: int) -> int:
-    """First index of the lowest low in [a, b]."""
-    best = a
-    for k in range(a + 1, b + 1):
-        if lows[k] < lows[best]:
-            best = k
-    return best
-
-
-def _argmax(highs: list[float], a: int, b: int) -> int:
-    best = a
-    for k in range(a + 1, b + 1):
-        if highs[k] > highs[best]:
-            best = k
-    return best
-
-
-def _cross_up(closes, sma, i) -> bool:
-    return (i >= 1 and sma[i] is not None and sma[i - 1] is not None
-            and closes[i] > sma[i] and closes[i - 1] <= sma[i - 1])
-
-
-def _dcl_points(daily: list[Candle]) -> list[tuple[int, int | None]]:
-    """(low index, confirm index) per DCL. The day-by-day replay lives in signals.replay_dcl."""
-    from bti.cycle.signals import replay_dcl
-    return replay_dcl(daily).pts
-
-
-def detect_dcl(daily: list[Candle]) -> list[DCL]:
-    pts = _dcl_points(daily)
+def detect_dcl(daily: list[Candle], rep: Replay | None = None) -> list[DCL]:
+    """`rep`: the replay of the same candles, when the caller already has it."""
+    pts = (rep or replay_dcl(daily)).pts
     lows = [c.low for c in daily]
     highs = [c.high for c in daily]
     closes = [c.close for c in daily]
@@ -116,14 +77,14 @@ def detect_dcl(daily: list[Candle]) -> list[DCL]:
     for k, (m, c) in enumerate(pts):
         nxt = pts[k + 1] if k + 1 < len(pts) else None
         # failed: a later daily CLOSE below this DCL's low, from day 40 after the low up to the next
-        # confirmation (an earlier close below moves the DCL instead, see _dcl_points). A wick under
+        # confirmation (an earlier close below moves the DCL instead, see replay_dcl). A wick under
         # the low that closes back above (a retest) does not count.
         start = max((c if c is not None else m) + 1, m + DCL_MIN_DAYS)
         stop = nxt[1] if nxt is not None and nxt[1] is not None else n - 1
         failed = any(closes[j] < lows[m] for j in range(start, stop + 1))
         top_ts = translation = None
         if nxt is not None:
-            top = _argmax(highs, m, nxt[0])
+            top = argmax(highs, m, nxt[0])
             top_ts = daily[top].time
             translation = "kiri" if (top_ts - daily[m].time) // DAY < TRANSLATION_DAY else "kanan"
         gap = None if k == 0 else (daily[m].time - daily[pts[k - 1][0]].time) // DAY
@@ -140,12 +101,12 @@ def detect_dcl60(daily: list[Candle]) -> list[DCL60]:
     if n < FIRST_DCL_DAYS:
         return []
     lows = [c.low for c in daily]
-    m = _argmin(lows, 0, FIRST_DCL_DAYS - 1)
+    m = argmin(lows, 0, FIRST_DCL_DAYS - 1)
     out = [DCL60(daily[m].time, lows[m], None, None, True)]
     while m + DCL60_SEARCH[0] < n:
         prev, end = m, m + DCL60_SEARCH[1]
         final = end < n
-        m = _argmin(lows, prev + DCL60_SEARCH[0], min(end, n - 1))
+        m = argmin(lows, prev + DCL60_SEARCH[0], min(end, n - 1))
         prev_ts = daily[prev].time
         out.append(DCL60(daily[m].time, lows[m], (daily[m].time - prev_ts) // DAY,
                          prev_ts + DCL60_MID * DAY, final))
@@ -190,7 +151,7 @@ def _wcl_points(dcls: list[DCL], last_ts: int) -> list[WCL]:
     if not dcls:
         return out
     def locked(x: DCL) -> bool:
-        # a DCL can still move until 40 days after its low (see _dcl_points); only a locked DCL
+        # a DCL can still move until 40 days after its low (see replay_dcl); only a locked DCL
         # may confirm a WCL, so a confirmed WCL never moves
         return x.low_ts + DCL_MIN_DAYS * DAY <= last_ts
 
@@ -225,11 +186,11 @@ def _wcl_points(dcls: list[DCL], last_ts: int) -> list[WCL]:
         lo_ts, hi_ts = best.low_ts + WCL_MIN_WEEKS * WEEK, best.low_ts + WCL_MAX_WEEKS * WEEK
 
 
-def _utc(date: str) -> int:
+def utc_ts(date: str) -> int:
     return int(datetime.fromisoformat(date).replace(tzinfo=timezone.utc).timestamp())
 
 
-def _add_months(ts: int, months: int) -> int:
+def add_months(ts: int, months: int) -> int:
     d = datetime.fromtimestamp(ts, timezone.utc)
     y, m = divmod(d.month - 1 + months, 12)
     return int(d.replace(year=d.year + y, month=m + 1, day=min(d.day, monthrange(d.year + y, m + 1)[1])).timestamp())
@@ -248,7 +209,7 @@ def phase_at(ts: int, known: list[tuple[str, float]] | None = None) -> str | Non
     """4-year phase on a date by theory: bull until month 36 after the last 4-year low, bear until the
     end of the next 4-year window (month 51). After that the next low is due but not entered in
     yet, so the phase is unknown (None). `known`: the lows in use (default: the ones in the code)."""
-    lows = [_utc(day) for day, _ in known or FOUR_YEAR_LOWS if _utc(day) <= ts]
+    lows = [utc_ts(day) for day, _ in known or FOUR_YEAR_LOWS if utc_ts(day) <= ts]
     if not lows:
         return None
     month = _months_between(lows[-1], ts)
@@ -271,27 +232,32 @@ def four_year_cycles(daily: list[Candle], lows: list[tuple[int, float]], now: in
     return out
 
 
-def cycle_state(daily: list[Candle], now: int, known: list[tuple[str, float]] | None = None) -> dict:
-    """`known`: the 4-year lows in use, with the ones entered on the Setting page (cycle/fouryear.py)."""
+def cycle_state(daily: list[Candle], now: int, known: list[tuple[str, float]] | None = None,
+                rep: Replay | None = None) -> dict:
+    """`known`: the 4-year lows in use, with the ones entered on the Setting page (cycle/fouryear.py).
+    `rep`: replay_dcl(daily), when the caller already has it."""
     known = known or FOUR_YEAR_LOWS
-    four = [{"date": d, "ts": _utc(d), "low": low,
-             "custom": (d, low) not in FOUR_YEAR_LOWS, "in_data": bool(daily) and _utc(d) >= daily[0].time} for d, low in known]
+    four = [{"date": d, "ts": utc_ts(d), "low": low,
+             "custom": (d, low) not in FOUR_YEAR_LOWS, "in_data": bool(daily) and utc_ts(d) >= daily[0].time} for d, low in known]
     f_ts = four[-1]["ts"]
-    f_win = _window(_add_months(f_ts, FOUR_YEAR_MONTHS - FOUR_YEAR_SPREAD),
-                    _add_months(f_ts, FOUR_YEAR_MONTHS + FOUR_YEAR_SPREAD), now)
-    t_win = _window(_add_months(f_ts, BULL_MONTHS - FOUR_YEAR_SPREAD),
-                    _add_months(f_ts, BULL_MONTHS + FOUR_YEAR_SPREAD), now)
+    f_win = _window(add_months(f_ts, FOUR_YEAR_MONTHS - FOUR_YEAR_SPREAD),
+                    add_months(f_ts, FOUR_YEAR_MONTHS + FOUR_YEAR_SPREAD), now)
+    t_win = _window(add_months(f_ts, BULL_MONTHS - FOUR_YEAR_SPREAD),
+                    add_months(f_ts, BULL_MONTHS + FOUR_YEAR_SPREAD), now)
     month = _months_between(f_ts, now)
     state = {"ready": len(daily) >= MIN_DAILY, "dcl": [], "wcl": [], "dcl60": [], "four_year": four,
              "signals": [], "zones": [], "signal_stats": None,
              "cycles": four_year_cycles(daily, [(f["ts"], f["low"]) for f in four], now),
+             "rules": {"dcl_days": DCL_WINDOW, "wcl_weeks": WCL_WINDOW, "dcl60": (DCL60_MID, DCL60_BOX),
+                       "four_year_months": (FOUR_YEAR_MONTHS, FOUR_YEAR_SPREAD), "exit_day": DCL_MIN_DAYS},
              "windows": {"dcl": None, "wcl": None, "dcl60": None, "four_year": f_win, "top": t_win},
              "now": {"dcl_day": None, "wcl_week": None, "four_year_month": month,
                      "phase": phase_at(now, known),   # None past the 4-year window: new low not entered
                      "failed": None, "translation_so_far": None}}
     if not state["ready"]:
         return state
-    dcls = detect_dcl(daily)
+    rep = rep or replay_dcl(daily)
+    dcls = detect_dcl(daily, rep)
     wcls = detect_wcl(dcls, daily[-1].time, daily)
     state["dcl"] = [asdict(x) for x in dcls]
     state["wcl"] = [asdict(x) for x in wcls]
@@ -299,9 +265,7 @@ def cycle_state(daily: list[Candle], now: int, known: list[tuple[str, float]] | 
     state["dcl60"] = [asdict(x) for x in sched]
     mid = [x for x in sched if x.final][-1].low_ts + DCL60_MID * DAY
     state["windows"]["dcl60"] = _window(mid - DCL60_BOX * DAY, mid + DCL60_BOX * DAY, now)
-    from bti.cycle.signals import replay_dcl, signal_stats, swing_signals, warning_zones
-    rep = replay_dcl(daily)
-    state["signals"] = swing_signals(daily, rep, lambda ts: phase_at(ts, known))
+    state["signals"] = [{**s, **plan_of(s)} for s in swing_signals(daily, rep, lambda ts: phase_at(ts, known))]
     state["signal_stats"] = signal_stats(state["signals"])
     if dcls:
         last = dcls[-1]

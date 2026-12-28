@@ -3,7 +3,7 @@ import time
 
 from bti.cycle.dayinfo import day_at
 from bti.cycle.service import CycleService
-from bti.cycle.signals import Replay
+from bti.cycle.replay import Replay
 from bti.cycle.store import upsert
 from bti.market.types import Candle
 from tests.test_cycle_api import FakeClient, _client, _daily, _login

@@ -38,14 +38,11 @@ class PriceFeed:
 
     async def poll_once(self, now: int) -> None:
         params = {"symbol": SYMBOL, "interval": "1h", "startTime": (now - DAY - 3600) * 1000}
-        http = self._http or httpx.AsyncClient(timeout=10)
-        try:
-            r = await http.get(self._base + "/api/v3/klines", params=params)
-            r.raise_for_status()
-            rows = r.json()
-        finally:
-            if self._http is None:
-                await http.aclose()
+        if self._http is None:
+            self._http = httpx.AsyncClient(timeout=10)   # kept: one connection for all polls
+        r = await self._http.get(self._base + "/api/v3/klines", params=params)
+        r.raise_for_status()
+        rows = r.json()
         if not isinstance(rows, list) or not rows:
             raise ValueError("unexpected body")
         self.price = float(rows[-1][4])
@@ -74,3 +71,6 @@ class PriceFeed:
             self._task.cancel()
             await asyncio.gather(self._task, return_exceptions=True)
             self._task = None
+        if self._http is not None:
+            await self._http.aclose()
+            self._http = None

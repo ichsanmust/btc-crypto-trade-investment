@@ -13,14 +13,14 @@ DETAIL_MAX = 200
 TEST_TEXT = with_app(bold("Telegram tersambung") + "\n\nNotifikasi aplikasi ini akan masuk ke chat ini.")
 
 
-def _scrub(text: str, *secrets: str) -> str:
+def scrub(text: str, *secrets: str) -> str:
     for s in secrets:
         if s:
             text = text.replace(s, "***")
     return text[:DETAIL_MAX]
 
 
-def _provider_message(resp: httpx.Response) -> str:
+def provider_message(resp: httpx.Response) -> str:
     try:
         data = resp.json()
     except ValueError:
@@ -44,6 +44,6 @@ async def check_telegram(token: str, chat_id: str, http: httpx.AsyncClient | Non
     except httpx.HTTPError as e:
         return {"ok": False, "detail": f"Gagal menghubungi Telegram: {type(e).__name__}"}
     if resp.status_code != 200:
-        msg = _scrub(_provider_message(resp), token)
+        msg = scrub(provider_message(resp), token)
         return {"ok": False, "detail": f"Telegram HTTP {resp.status_code}" + (f": {msg}" if msg else "")}
     return {"ok": True, "detail": "Pesan tes terkirim. Cek chat Telegram Anda."}
