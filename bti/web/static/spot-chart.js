@@ -218,6 +218,10 @@ document.addEventListener("click", (ev) => {
 chart.timeScale().subscribeVisibleLogicalRangeChange(schedule);
 chart.subscribeCrosshairMove(schedule);
 new ResizeObserver(schedule).observe($("chart"));
+// Dragging the price scale has no event of its own: follow the pointer, as BTC AI Bot does.
+for (const type of ["pointermove", "pointerup", "wheel", "touchmove", "dblclick"]) {
+  $("chart").addEventListener(type, (ev) => { if (type !== "pointermove" || ev.buttons) schedule(); }, { passive: true, capture: true });
+}
 
 
 // ---- position in the daily cycle (from the Cycle page data) ------------------------------------

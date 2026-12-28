@@ -348,3 +348,7 @@ function drawPhases(host, st, w) {
 }
 
 new ResizeObserver(scheduleOverlay).observe($("chart"));
+// Dragging the price scale has no event of its own: follow the pointer, as BTC AI Bot does.
+for (const type of ["pointermove", "pointerup", "wheel", "touchmove", "dblclick"]) {
+  $("chart").addEventListener(type, (ev) => { if (type !== "pointermove" || ev.buttons) scheduleOverlay(); }, { passive: true, capture: true });
+}
