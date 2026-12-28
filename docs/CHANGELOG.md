@@ -28,6 +28,7 @@ git log --oneline -- bti/cycle/detect.py
 ## 2026-12-28
 
 ### Perbaikan bug
+- `3b9019d` Browser selalu mengecek versi baru halaman dan skrip, jadi perubahan tampilan langsung terpakai setelah deploy. Detail: [`fixes/2026-12-28-file-web-lama-di-browser.md`](superpowers/fixes/2026-12-28-file-web-lama-di-browser.md). Deploy: belum
 - `8fb45c2` Skala harga di chart Spot dan Cycle bisa digeser dengan jari di HP dan tablet untuk memperbesar atau memperkecil. Detail: [`fixes/2026-12-28-skala-harga-sentuh.md`](superpowers/fixes/2026-12-28-skala-harga-sentuh.md). Deploy: VPS sejak 2026-12-28
 - `9bd1795` Alert Cycle yang gagal terkirim dicoba lagi, dan stop yang tersentuh langsung dikabarkan tanpa menunggu candle harian tutup. Detail: [`fixes/2026-12-28-alert-cycle-terkirim.md`](superpowers/fixes/2026-12-28-alert-cycle-terkirim.md). Deploy: VPS sejak 2026-12-28
 - `9bd1795` Total PNL kosong saat harga tidak ada, dan harga di Spot membawa jam pengambilannya. Detail: [`fixes/2026-12-28-harga-dan-pnl-jujur.md`](superpowers/fixes/2026-12-28-harga-dan-pnl-jujur.md). Deploy: VPS sejak 2026-12-28
