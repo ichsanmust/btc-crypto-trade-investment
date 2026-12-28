@@ -295,3 +295,11 @@ def test_client_ip_groups_ipv6_by_64():
     assert ip("203.0.113.7") == "203.0.113.7"
     assert ip("::ffff:203.0.113.7") == "203.0.113.7"
     assert ip("testclient") == "testclient"
+
+
+def test_browser_asks_again_for_pages_and_scripts_after_a_deploy(rig):
+    for path in ("/login", "/static/chart-base.js", "/static/app.css"):
+        r = rig.client.get(path)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache", path
+    same = rig.client.get("/static/chart-base.js", headers={"If-None-Match": rig.client.get("/static/chart-base.js").headers["etag"]})
+    assert same.status_code == 304 and same.headers["cache-control"] == "no-cache"   # unchanged files are not sent again

@@ -26,6 +26,7 @@ _BASE_HEADERS = [
     (b"referrer-policy", b"same-origin"),
     (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
     (b"cross-origin-opener-policy", b"same-origin"),
+    (b"cache-control", b"no-cache"),   # ask again each time (304 when unchanged): no old scripts after a deploy
 ]
 HSTS = (b"strict-transport-security", b"max-age=31536000")
 
