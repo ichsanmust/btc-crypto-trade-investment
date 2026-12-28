@@ -1,6 +1,6 @@
 # Browser masih memakai tampilan lama setelah deploy
 
-Status: Diperbaiki, belum di-deploy
+Status: Aktif di VPS sejak 2026-12-28
 
 Ditemukan saat pemilik melaporkan perbaikan [skala harga](2026-12-28-skala-harga-sentuh.md) belum terasa sesudah deploy 2026-12-28.
 
