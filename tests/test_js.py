@@ -146,3 +146,17 @@ def test_charts_keep_the_default_touch_behaviour():
     # vertTouchDrag: false also stops a finger on the price scale (fixes/2026-12-28-skala-harga-sentuh.md)
     for f in STATIC.glob("*.js"):
         assert not re.search(r"handleScroll|handleScale|vertTouchDrag\s*:", re.sub(r"//.*", "", f.read_text())), f.name
+
+
+@pytest.mark.parametrize("module, redraw", [("spot-chart.js", "schedule"), ("cycle-overlay.js", "scheduleOverlay")])
+def test_markers_follow_a_finger_on_the_price_scale(module, redraw):
+    src = (STATIC / module).read_text()
+    loop = re.search(r'^for \(const type of \["pointermove".*?^}', src, re.M | re.S).group()
+    code = f"""let n = 0; const on = {{}}; const {redraw} = () => {{ n += 1; }};
+      const $ = () => ({{ addEventListener: (t, f) => {{ on[t] = f; }} }});
+      {loop}
+      const fire = (t, ev = {{}}) => {{ n = 0; on[t](ev); return n; }};
+      console.log(JSON.stringify([fire("touchmove"), fire("dblclick"), fire("pointermove", {{ buttons: 1 }}), fire("pointermove", {{ buttons: 0 }})]));"""
+    out = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout) == [1, 1, 1, 0]   # a plain hover draws nothing
