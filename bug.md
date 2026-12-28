@@ -1,6 +1,8 @@
 # Temuan audit aplikasi
 
-Status: Ditemukan, belum ada yang diperbaiki. Tanggal audit: 2026-12-28, di commit `d224d76`.
+Status: Diperbaiki di branch `feat/perbaikan-audit` 2026-12-28 (commit `9bd1795`, `a0a07e9`, dan `9674239`), belum di `main`. Tanggal audit: 2026-12-28, di commit `d224d76`.
+
+Semua temuan (L1-L13, T1-T10, K1-K5, K7-K9) dan semua usulan di bagian D sudah dikerjakan. **K6 sengaja belum**: perlu mengubah struktur database dan hanya berguna kalau fitur pasangan dikembangkan. Catatan per bug ada di [`docs/superpowers/fixes/`](docs/superpowers/fixes/). Uraian di bawah adalah keadaan saat audit, jadi nomor barisnya mengikuti kode lama.
 
 Isi file ini: apa yang salah, apa yang sebaiknya diperbaiki, dan usulan peningkatan logika serta tampilan. Semuanya diurutkan dari yang paling penting. Kode aplikasi tidak diubah selama audit.
 
@@ -170,7 +172,7 @@ Sisanya ada di bagian masing-masing.
 
 ## D. Usulan peningkatan
 
-Diurutkan dari manfaat terbesar. Semuanya perlu persetujuan dulu.
+Diurutkan dari manfaat terbesar. Semuanya disetujui pemilik dan dikerjakan 2026-12-28.
 
 ### Logika
 1. **Alert yang bisa dipercaya.** Selesaikan L1, lalu tampilkan di Setting: alert terakhir terkirim, yang gagal, dan alasannya.
@@ -196,5 +198,3 @@ Diurutkan dari manfaat terbesar. Semuanya perlu persetujuan dulu.
 - iPhone dan tablet asli, termasuk sentuhan (T1) dan pembesaran halaman di Safari.
 - Data dan log di VPS.
 - Pengiriman Telegram sungguhan; kegagalannya disimulasikan.
-
-Saat sebuah bug dikerjakan, buat catatannya di `docs/superpowers/fixes/` sesuai `CLAUDE.md`, lalu perbarui status di file ini.
