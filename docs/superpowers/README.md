@@ -56,7 +56,7 @@ Bug fix:
 
 | Tanggal | Bug | Catatan | Status | Commit |
 |---|---|---|---|---|
-| 2026-12-28 | Browser masih memakai tampilan lama setelah deploy | [fixes/2026-12-28-file-web-lama-di-browser.md](fixes/2026-12-28-file-web-lama-di-browser.md) | Diperbaiki di branch `fix/cache-file-web`, menunggu merge | `3b9019d` |
+| 2026-12-28 | Browser masih memakai tampilan lama setelah deploy | [fixes/2026-12-28-file-web-lama-di-browser.md](fixes/2026-12-28-file-web-lama-di-browser.md) | Diperbaiki, belum di-deploy | `3b9019d` |
 | 2026-12-28 | Skala harga di chart tidak bisa digeser dengan jari di HP dan tablet | [fixes/2026-12-28-skala-harga-sentuh.md](fixes/2026-12-28-skala-harga-sentuh.md) | Aktif di VPS sejak 2026-12-28 | `8fb45c2` |
 | 2026-12-28 | Alert Cycle hilang kalau Telegram gagal, dan stop baru dikabarkan setelah candle tutup | [fixes/2026-12-28-alert-cycle-terkirim.md](fixes/2026-12-28-alert-cycle-terkirim.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9`, `9674239` |
 | 2026-12-28 | Total PNL salah tanpa harga, dan harga lama tampil seperti baru | [fixes/2026-12-28-harga-dan-pnl-jujur.md](fixes/2026-12-28-harga-dan-pnl-jujur.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9`, `9674239` |
