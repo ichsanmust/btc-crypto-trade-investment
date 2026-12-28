@@ -91,7 +91,7 @@ $("tabs").addEventListener("keydown", (ev) => {
 });
 
 // ---- data loading ------------------------------------------------------------------------------
-let chartAsked = 0, chartBusy = false, liveAsked = 0;
+let chartAsked = 0, chartBusy = false, liveAsked = 0, livePending = 0;
 
 /** The whole chart: every candle and transaction. On load, another timeframe or currency, a changed ledger, a gap. */
 async function loadChart(keep) {
@@ -132,6 +132,7 @@ function followChart(c, rev) {
 /** Everything that follows the price, in one light call. */
 async function loadLive() {
   const id = ++liveAsked;
+  livePending++;
   try {
     const r = await api(`/api/spot/live?tf=${encodeURIComponent(st.tf)}&quote=${st.quote}`);
     if (id !== liveAsked) return;
@@ -155,6 +156,8 @@ async function loadLive() {
       $("kpis").replaceChildren(el("div", { class: "empty down", text: `Gagal memuat ringkasan: ${why}` }));
       for (const host of ["lots", "plan"]) $(host).replaceChildren(el("div", { class: "empty down", text: `Gagal memuat: ${why}` }));
     }
+  } finally {
+    livePending--;
   }
   renderPrice();
 }
@@ -232,5 +235,10 @@ loadTxs();
 loadCycle();
 const idle = () => document.hidden || modalOpen();
 setInterval(() => { if (!idle()) loadCycle(); }, 300000);   // changes once a day
-setInterval(() => { if (!idle()) loadLive(); else if (!document.hidden) renderPrice(); }, LIVE_MS);
+setInterval(() => {
+  if (document.hidden) return;
+  renderPrice();   // its age grows even when no answer comes
+  // One poll at a time: when Indodax hangs, a newer one would make the page throw away every slow answer.
+  if (!idle() && !livePending) loadLive();
+}, LIVE_MS);
 document.addEventListener("visibilitychange", () => { if (!idle()) loadLive(); });

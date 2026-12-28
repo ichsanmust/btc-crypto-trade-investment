@@ -125,3 +125,8 @@ def test_cycle_js_ids_exist_in_html():
     js = page_js("cycle")
     for ident in set(re.findall(r"\$\(\"([\w-]+)\"\)", js)):
         assert f'id="{ident}"' in html, ident
+
+
+def test_old_price_note_is_yellow():
+    """The card heading colours its small text, which used to win over .warn."""
+    assert ".section-head .aside.warn { color: var(--warn); }" in (STATIC / "app.css").read_text()

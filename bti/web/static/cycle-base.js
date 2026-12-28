@@ -1,5 +1,6 @@
 // Cycle page: shared state, the chart itself, and the conversions between time, price and pixels.
 import { makeChart } from "/static/chart-base.js";
+import { liveR, stopTouched } from "/static/cycle-math.js";
 import { DAY, PALETTE as C, WIB } from "/static/shell.js";
 
 export const STEP = { "1w": 604800, "1d": DAY, "4h": 14400, "1h": 3600 };
@@ -11,6 +12,16 @@ export const view = {
   tf: STEP[localStorage.getItem(TF_KEY)] ? localStorage.getItem(TF_KEY) : "1d",
   bars: [], live: [], price: null, day: null, loading: false, exhausted: false, token: 0, st: null, markerInfo: new Map(),
 };
+
+const stops = new Set();
+/** Whether a running signal is known to have hit its stop. Remembered: after the daily close the new candle no longer
+ *  shows it, while the state may still list the signal as running for some minutes. */
+export function touched(s) {
+  const key = `${s.side}:${s.entry_ts}`;
+  if (stopTouched(s, view.day)) stops.add(key);
+  return s.open && stops.has(key);
+}
+export const rNow = (s) => (touched(s) ? -1 : liveR(s, view.price, view.day));
 
 export function barTime(ts, tf) {
   const s = STEP[tf];

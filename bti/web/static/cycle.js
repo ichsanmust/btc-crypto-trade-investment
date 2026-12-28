@@ -5,6 +5,7 @@ import { fitAll } from "/static/chart-base.js";
 import { $, chart, view } from "/static/cycle-base.js";
 import { renderCard, setPrice } from "/static/cycle-card.js";
 import { loadBars, pollLive, render, renderMarkers, setTf, whenPrice } from "/static/cycle-chart.js";
+import { dayMissing } from "/static/cycle-math.js";
 import { scheduleOverlay } from "/static/cycle-overlay.js";
 import { prefs, setMode, syncPrefs, toggleLayer } from "/static/cycle-prefs.js";
 import { infoIcon } from "/static/info.js";
@@ -13,6 +14,9 @@ import { api, connectWs, el, initShell } from "/static/shell.js";
 const LIVE_MS = 10000;
 const STATE_MS = 5 * 60 * 1000;
 const RETRY_MS = 10000;
+
+/** The daily candle closed, but the state is still from before: its signals and stops are a day old. */
+const behind = () => !!view.st && dayMissing(view.day, view.st.data);
 
 let retry = 0;
 async function loadState() {
@@ -27,7 +31,7 @@ async function loadState() {
     if (view.st) renderCard();   // what was loaded before stays, with a note
     else $("card").replaceChildren(el("div", { class: "empty down", text: `Gagal memuat data siklus: ${view.stateError}. Dicoba lagi otomatis.` }));
   }
-  const again = view.stateError || !view.st.ready || view.st.data.filling || view.st.data.error;
+  const again = view.stateError || !view.st.ready || view.st.data.filling || view.st.data.error || behind();
   retry = setTimeout(async () => { await loadState(); if (!view.bars.length) loadBars(); }, again ? RETRY_MS : STATE_MS);
 }
 
@@ -81,15 +85,21 @@ $("tf").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-tf]");
   if (b && b.dataset.tf !== view.tf) setTf(b.dataset.tf);
 });
-whenPrice(setPrice);
+whenPrice((price, day) => {
+  const was = behind();
+  setPrice(price, day);
+  if (!was && behind()) loadState();
+});
 initShell();
 connectWs(() => {});  // nav price and status only
 renderToggles();
 view.stateLoaded = loadState();
 setTf(view.tf);
-syncPrefs().then((ok) => {
-  if (!ok) return;
+async function takePrefs() {
+  if (!await syncPrefs()) return;
   redrawLayers();
   if (view.st && view.st.ready) renderCard();
-});
+}
+takePrefs();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) takePrefs(); });   // changed on another device meanwhile
 setInterval(pollLive, LIVE_MS);

@@ -4,6 +4,7 @@ from dataclasses import dataclass, fields
 
 from sqlalchemy.orm import Session
 
+from bti.cycle.sizing import DEFAULT_SIZING
 from bti.models import BotState, Setting
 
 
@@ -29,14 +30,14 @@ SIZING_MAX = {"balance": 1e12, "long": 100, "short": 100}
 
 
 def _sizing(key: str, value) -> dict:
-    if not isinstance(value, dict) or set(value) != set(SIZING_MAX):
-        raise ValueError(f"{key}: isi saldo, risiko long, dan risiko short")
-    for k, top in SIZING_MAX.items():
-        v = value[k]
+    if not isinstance(value, dict) or not value or not set(value) <= set(SIZING_MAX):
+        raise ValueError(f"{key}: isi saldo, risiko long, atau risiko short")
+    for k, v in value.items():
+        top = SIZING_MAX[k]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= top:
             raise ValueError(f"{key}: {'saldo' if k == 'balance' else 'risiko ' + k} harus lebih dari 0"
                              + ("" if k == "balance" else " dan paling besar 100%"))
-    return {k: float(value[k]) for k in SIZING_MAX}
+    return {k: float(v) for k, v in value.items()}
 
 
 def _view(key: str, value) -> dict:
@@ -94,6 +95,8 @@ def save_settings(session: Session, changes: dict) -> AppSettings:
         if key not in names:
             raise ValueError(f"{key}: pengaturan tidak dikenal")
         clean[key] = _validate(key, value)
+    if "cycle_sizing" in clean:   # a page sends only what changed on it: the rest may be newer from another device
+        clean["cycle_sizing"] = {**DEFAULT_SIZING, **(load_settings(session).cycle_sizing or {}), **clean["cycle_sizing"]}
     for key, value in clean.items():
         row = session.get(Setting, key)
         if row is None:

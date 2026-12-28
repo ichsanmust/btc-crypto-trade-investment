@@ -1,7 +1,7 @@
 // Cycle page: everything drawn over the chart (windows, signals, warning zones, phases) and its tooltip.
 import { fitLayer, placeTip } from "/static/chart-base.js";
-import { $, barTime, chart, fmtPrice, series, shownBars, STEP, view, xOf, yOf } from "/static/cycle-base.js";
-import { liveR, sizeOf, stopTouched } from "/static/cycle-math.js";
+import { $, barTime, chart, fmtPrice, rNow, series, shownBars, STEP, touched, view, xOf, yOf } from "/static/cycle-base.js";
+import { sizeOf } from "/static/cycle-math.js";
 import { prefs } from "/static/cycle-prefs.js";
 import { DAY, el, fmtDay as fmtDate, fmtNum, fmtSigned, WIB } from "/static/shell.js";
 
@@ -183,8 +183,8 @@ function signalTip(s) {
   const dist = Math.abs(s.entry - s.sl) / s.entry * 100;
   const lines = [`entry ${fmtPrice(s.entry)}`, `stop ${fmtPrice(s.sl)} (${fmtNum(dist, 1)}% dari entry)`];
   if (s.open) {
-    const r = liveR(s, view.price, view.day);
-    if (stopTouched(s, view.day)) lines.push(`stop tersentuh hari ini: selesai ${fmtSigned(r)}R, tercatat setelah candle harian tutup`);
+    const r = rNow(s);
+    if (touched(s)) lines.push(`stop tersentuh hari ini: selesai ${fmtSigned(r)}R, tercatat setelah candle harian tutup`);
     else lines.push(`masih berjalan, ${view.price == null ? "di close harian terakhir" : `sekarang (${fmtPrice(view.price)})`} ${fmtSigned(r)}R`);
   } else {
     const pct = (s.exit / s.entry - 1) * 100 * (long ? 1 : -1);
@@ -215,7 +215,7 @@ function drawSignals(host, st, w) {
       style: `left:${left}px;width:${right - left}px;top:${Math.min(a, b)}px;height:${Math.max(1, Math.abs(a - b))}px` });
     host.append(box("risk", ye, ys), box("reward", ye, yb),
       el("div", { class: "cycle-sig-entry", style: `left:${left}px;width:${right - left}px;top:${ye}px` }));
-    if (s.open && s.side === "long" && !stopTouched(s, view.day)) drawPlan(host, s, right, w, ye, ys, yb);
+    if (s.open && s.side === "long" && !touched(s)) drawPlan(host, s, right, w, ye, ys, yb);
     drawSignalDot(host, s, x1, w, h);
   }
 }
@@ -225,7 +225,7 @@ function drawSignalDot(host, s, x, w, h) {
   const y = series.priceToCoordinate(s.entry);
   if (barTime(s.entry_ts, view.tf) < view.bars[0].time || x < 0 || x > w || y == null || y < 0 || y > h) return;
   const key = `${s.side}:${s.entry_ts}`;
-  const stopped = stopTouched(s, view.day);
+  const stopped = touched(s);
   const title = `${s.side.toUpperCase()} swing${stopped ? " (kena stop hari ini)" : s.open ? " (berjalan)" : ""}`;
   const lines = signalTip(s);
   const node = el("button", { type: "button", "data-sig": key,

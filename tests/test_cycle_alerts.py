@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from sqlalchemy.pool import StaticPool
 
@@ -176,6 +178,31 @@ async def test_stop_touched_today_is_sent_now_and_once(sf, low, sent):
     closed = {**_long(open_=True), "open": False, "exit_ts": T + 2 * D, "exit": 46000.0, "r": -1.0, "reason": "stop"}
     svc.state = lambda n: _state([closed])            # the candle closed: the same exit, already sent
     assert await svc.check_alerts(T + 3 * D + 60) == 0
+
+
+async def test_stop_touched_while_the_switch_was_off_is_not_sent_later(sf):
+    svc = _service(sf, {**_state([_long(open_=True)]), "data": {"last": {"1d": T + D}}})
+    svc.client = DayClient(T + 2 * D, 45000.0, 51000.0)
+    now = T + 2 * D + 3600
+    await svc.check_alerts(now)
+    assert await svc.check_alerts(now + 300) == 0          # still off
+    with sf() as s:
+        save_settings(s, {"cycle_alert_telegram": True})
+    assert await svc.check_alerts(now + 600) == 0 and svc.notifier.sent == []
+
+
+async def test_one_binance_call_for_callers_at_the_same_time(sf):
+    svc = _service(sf, None)
+    svc.client = DayClient(T, 1.0, 2.0)
+    real, calls = svc.client.fetch, []
+
+    async def slow(*a, **k):
+        calls.append(a)
+        await asyncio.sleep(0.01)
+        return await real(*a, **k)
+    svc.client.fetch = slow
+    out = await svc.live_page("1d", T + 60)
+    assert len(calls) == 1 and out["day"]["time"] == T
 
 
 async def test_live_stop_waits_for_missing_days_and_skips_the_entry_day(sf):

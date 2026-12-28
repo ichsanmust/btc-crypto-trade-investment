@@ -43,10 +43,12 @@ def test_state(session):
 def test_cycle_sizing_and_view_are_checked(session):
     ok = {"balance": 500, "long": 1.5, "short": 0.5}
     assert save_settings(session, {"cycle_sizing": ok}).cycle_sizing == ok
-    for bad in ({"balance": 0, "long": 1, "short": 1}, {"balance": 1}, {**ok, "long": 101}, {**ok, "long": True}, 5,
+    for bad in ({"balance": 0, "long": 1, "short": 1}, {}, {**ok, "long": 101}, {**ok, "long": True}, 5,
                 {**ok, "short": float("nan")}, {**ok, "x": 1}):
         with pytest.raises(ValueError, match="cycle_sizing"):
             save_settings(session, {"cycle_sizing": bad})
+    # only what changed is sent: the rest stays as another device saved it
+    assert save_settings(session, {"cycle_sizing": {"long": 3}}).cycle_sizing == {**ok, "long": 3}
     view = {"mode": "custom", "layers": {"dcl": True, "wcl": False}}
     assert save_settings(session, {"cycle_view": view}).cycle_view == view
     for bad in ({"mode": "x", "layers": {}}, {"mode": "custom"}, {"mode": "custom", "layers": {"dcl": 1}}, []):

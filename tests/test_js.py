@@ -57,6 +57,78 @@ def test_typed_numbers_age_and_simulation():
     assert run("spot-math.js", "m.simulate({ held_qty: 1 }, 0, 50)") is None
 
 
+def test_a_closed_day_the_state_does_not_have_yet():
+    day, data = 86400, [None, {}, {"last": {"1d": None}}, {"last": {"1d": 86400 * 5}}]
+    assert run("cycle-math.js", f"{json.dumps(data)}.map((d) => m.dayMissing({{ time: {day * 7} }}, d))") == [False, False, False, True]
+    assert run("cycle-math.js", f"[m.dayMissing(null, {json.dumps(data[3])}), m.dayMissing({{ time: {day * 6} }}, {json.dumps(data[3])})]") == [False, False]
+
+
+def prefs_run(tmp_path, body: str):
+    """cycle-prefs.js with a small server in place of the API; `server`, `store`, `gate` and `down` steer it."""
+    src = (STATIC / "cycle-prefs.js").read_text()
+    src = re.sub(r'import \{ api \} from "[^"]+";', "const { api } = globalThis;", src)
+    (tmp_path / "prefs.mjs").write_text(src)
+    (tmp_path / "t.mjs").write_text("""
+const store = {}; globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
+const g = { server: { cycle_sizing: null, cycle_view: null }, gate: null, down: false, sent: [] };
+globalThis.api = async (path, opt) => {
+  if (!opt) { const old = structuredClone(g.server); if (g.gate) await g.gate; return old; }
+  if (g.down) throw new Error("putus");
+  g.sent.push(structuredClone(opt.body));
+  if (opt.body.cycle_sizing) g.server.cycle_sizing = { balance: 1000, long: 2, short: 1, ...g.server.cycle_sizing, ...opt.body.cycle_sizing };
+  if (opt.body.cycle_view) g.server.cycle_view = structuredClone(opt.body.cycle_view);
+};
+const settle = () => new Promise((r) => setTimeout(r, 20));
+const load = () => import("./prefs.mjs");
+const show = (v) => console.log(JSON.stringify(v));
+""" + body)
+    out = subprocess.run(["node", str(tmp_path / "t.mjs")], capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_a_page_left_open_does_not_put_back_what_another_device_changed(tmp_path):
+    got = prefs_run(tmp_path, """
+g.server.cycle_sizing = { balance: 1000, long: 2, short: 1 };
+const m = await load(); await m.syncPrefs();
+g.server.cycle_sizing.balance = 5000;   // on the laptop
+await m.setSizing("long", 3);
+const after = structuredClone(g.server.cycle_sizing);
+await m.syncPrefs();
+show([after, m.prefs.sizing]);""")
+    assert got == [{"balance": 5000, "long": 3, "short": 1}] * 2
+
+
+def test_a_change_made_while_the_settings_load_is_kept(tmp_path):
+    got = prefs_run(tmp_path, """
+g.server.cycle_sizing = { balance: 1000, long: 2, short: 1 };
+const m = await load(); let open; g.gate = new Promise((r) => { open = r; });
+const sync = m.syncPrefs(); await settle();
+const saved = m.setSizing("balance", 7000); open(); await sync; const ok = await saved; await settle();
+show([ok, m.prefs.sizing.balance, g.server.cycle_sizing.balance]);""")
+    assert got == [True, 7000, 7000]
+
+
+def test_a_failed_save_is_kept_and_sent_again(tmp_path):
+    got = prefs_run(tmp_path, """
+g.server.cycle_sizing = { balance: 1000, long: 2, short: 1 };
+const m = await load(); await m.syncPrefs(); g.down = true;
+const ok = await m.setSizing("balance", 7000); g.down = false;
+await m.syncPrefs(); await settle();
+show([ok, m.prefs.sizing.balance, g.server.cycle_sizing.balance]);""")
+    assert got == [False, 7000, 7000]
+
+
+def test_first_device_uploads_its_choices_and_custom_layers_are_never_empty(tmp_path):
+    got = prefs_run(tmp_path, """
+store["btcti.cycle.sizing"] = JSON.stringify({ balance: 800, long: 1, short: 1 });
+const m = await load(); await m.syncPrefs(); await settle();
+const first = structuredClone(g.server.cycle_sizing);
+const before = { ...m.prefs.layers }; await m.setMode("custom");
+show([first, JSON.stringify(g.server.cycle_view.layers) === JSON.stringify(before), before.zone]);""")
+    assert got == [{"balance": 800, "long": 1, "short": 1}, True, True]
+
+
 def test_modules_import_names_that_exist():
     """A wrong name in an import only fails in the browser, and then the whole page stays empty."""
     exported = {p.name: set(re.findall(r"^export (?:async )?(?:const|function|class|let) ([\w$]+)", p.read_text(), re.M)) for p in STATIC.glob("*.js")}

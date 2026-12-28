@@ -30,10 +30,27 @@ export const prefs = {
   sizing: { balance: 1000, long: 2, short: 1, ...stored(SIZING_KEY) },   // same start values as bti/cycle/sizing.py
 };
 
-let queue = Promise.resolve();   // one save after the other, so the last choice wins
-/** Resolves to true when the server has it. */
-function send(body) {
-  const run = queue.then(() => api("/api/settings", { body, keepalive: true })).then(() => true, () => false);
+let queue = Promise.resolve();   // one request after the other, so the last choice wins
+const unsaved = new Set();       // choices the server does not have yet: its answers never replace these
+
+const VIEW = "view";
+const bodyOf = (keys) => {
+  const sizing = keys.filter((k) => k !== VIEW), out = {};
+  if (keys.includes(VIEW)) out.cycle_view = { mode: prefs.mode, layers: customLayers() || {} };
+  if (sizing.length) out.cycle_sizing = Object.fromEntries(sizing.map((k) => [k, prefs.sizing[k]]));
+  return out;
+};
+
+/** Saves only what changed here, so a page left open does not put back what another device changed since.
+ *  Resolves to true when the server has it. */
+function save(...keys) {
+  for (const k of keys) unsaved.add(k);
+  const run = queue.then(async () => {
+    const sent = Object.fromEntries(keys.map((k) => [k, JSON.stringify(bodyOf([k]))]));
+    try { await api("/api/settings", { body: bodyOf(keys), keepalive: true }); } catch { return false; }
+    for (const k of keys) if (JSON.stringify(bodyOf([k])) === sent[k]) unsaved.delete(k);   // changed meanwhile: its own save follows
+    return true;
+  });
   queue = run;
   return run;
 }
@@ -42,37 +59,43 @@ export function setMode(mode) {
   prefs.mode = mode;
   localStorage.setItem(MODE_KEY, mode);
   // the first "Atur sendiri" starts from what is on the chart now
-  prefs.layers = { ...(LAYER_MODES[mode] || customLayers() || prefs.layers) };
-  return saveView();
+  if (mode === "custom" && !customLayers()) localStorage.setItem(LAYERS_KEY, JSON.stringify(prefs.layers));
+  prefs.layers = { ...(LAYER_MODES[mode] || customLayers()) };
+  return save(VIEW);
 }
 
 export function toggleLayer(name) {
   prefs.layers[name] = !prefs.layers[name];
   localStorage.setItem(LAYERS_KEY, JSON.stringify(prefs.layers));
-  return saveView();
+  return save(VIEW);
 }
-
-const saveView = () => send({ cycle_view: { mode: prefs.mode, layers: customLayers() || {} } });
 
 export function setSizing(key, value) {
   prefs.sizing[key] = value;
   localStorage.setItem(SIZING_KEY, JSON.stringify(prefs.sizing));
-  return send({ cycle_sizing: prefs.sizing });
+  return save(key);
 }
 
-/** Takes over the choices of the server. When it has none yet, the ones made on this device before go up. */
-export async function syncPrefs() {
-  let s;
-  try { s = await api("/api/settings"); } catch { return false; }   // keep the local copy
-  if (s.cycle_view) {
-    localStorage.setItem(MODE_KEY, s.cycle_view.mode);
-    if (Object.keys(s.cycle_view.layers).length) localStorage.setItem(LAYERS_KEY, JSON.stringify(s.cycle_view.layers));
-    prefs.mode = loadMode();
-    prefs.layers = { ...(LAYER_MODES[prefs.mode] || customLayers() || LAYER_DEFAULT) };
-  } else if (localStorage.getItem(MODE_KEY) || localStorage.getItem(LAYERS_KEY)) saveView();
-  if (s.cycle_sizing) {
-    prefs.sizing = { ...s.cycle_sizing };
-    localStorage.setItem(SIZING_KEY, JSON.stringify(prefs.sizing));
-  } else if (stored(SIZING_KEY)) send({ cycle_sizing: prefs.sizing });
-  return true;
+/** Takes over the choices of the server, except the ones still to be saved: those are sent (again). When the server
+ *  has none yet, the ones made on this device before go up. Resolves to false when the server cannot be reached. */
+export function syncPrefs() {
+  const run = queue.then(async () => {
+    let s;
+    try { s = await api("/api/settings"); } catch { return false; }   // keep the local copy
+    if (!s.cycle_view) {
+      if (localStorage.getItem(MODE_KEY) || localStorage.getItem(LAYERS_KEY)) unsaved.add(VIEW);
+    } else if (!unsaved.has(VIEW)) {
+      localStorage.setItem(MODE_KEY, s.cycle_view.mode);
+      if (Object.keys(s.cycle_view.layers).length) localStorage.setItem(LAYERS_KEY, JSON.stringify(s.cycle_view.layers));
+      prefs.mode = loadMode();
+      prefs.layers = { ...(LAYER_MODES[prefs.mode] || customLayers() || LAYER_DEFAULT) };
+    }
+    if (s.cycle_sizing) {
+      for (const [k, v] of Object.entries(s.cycle_sizing)) if (!unsaved.has(k)) prefs.sizing[k] = v;
+      localStorage.setItem(SIZING_KEY, JSON.stringify(prefs.sizing));
+    } else if (stored(SIZING_KEY)) for (const k of Object.keys(prefs.sizing)) unsaved.add(k);
+    return true;
+  });
+  queue = run;
+  return run.then((ok) => { if (ok && unsaved.size) save(...unsaved); return ok; });
 }

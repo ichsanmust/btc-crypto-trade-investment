@@ -218,6 +218,7 @@ html {
   padding: 14px 18px 10px; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.01em;
 }
 .section-head .aside { color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }
+.section-head .aside.warn { color: var(--warn); }
 .section-head a.aside { color: var(--accent); font-weight: 600; }
 .section-head a.aside:hover { color: var(--accent-hover); }
 .empty { padding: 6px 18px 16px; color: var(--muted); font-size: var(--fs-sm); }

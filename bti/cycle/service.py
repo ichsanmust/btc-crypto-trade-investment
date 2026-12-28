@@ -46,6 +46,7 @@ class CycleService:
         self._state_key: tuple | None = None
         self._daily: tuple | None = None   # what _state was built from: daily candles, DCL replay, 4-year lows
         self._live: dict[str, tuple[int, dict]] = {}
+        self._live_locks = {iv: asyncio.Lock() for iv in STEP}
 
     async def start(self) -> None:
         self._task = asyncio.create_task(self._loop(), name="cycle-sync")
@@ -106,8 +107,7 @@ class CycleService:
                 st = load_settings(s)
                 return get_state(s, SENT_KEY), st.cycle_alert_telegram, st.cycle_sizing
         sent, on, sizing = await asyncio.to_thread(load_sent)
-        if on:
-            state = {**state, "signals": await self._with_live_stops(state, now)}
+        state = {**state, "signals": await self._with_live_stops(state, now)}   # when off too: marked, not sent later
         events = alert_events(state, now, sizing)
         known = set(sent or [])   # every key derives from history: bounded, never trimmed
 
@@ -209,14 +209,15 @@ class CycleService:
 
     async def live(self, interval: str, now: int) -> dict:
         """Latest candles from Binance for the chart only (never stored, never used for detection)."""
-        hit = self._live.get(interval)
-        if hit is not None and now - hit[0] < LIVE_TTL:
-            return hit[1]
-        step = STEP[interval]
-        try:
-            got = await self.client.fetch(interval, None, LIVE_LIMIT)
-            out = {"candles": [{**asdict(c), "running": c.time + step > now} for c in got], "error": None}
-        except Exception as e:
-            out = {"candles": [], "error": type(e).__name__}
-        self._live[interval] = (now, out)
-        return out
+        async with self._live_locks[interval]:   # callers at the same time share one Binance call
+            hit = self._live.get(interval)
+            if hit is not None and now - hit[0] < LIVE_TTL:
+                return hit[1]
+            step = STEP[interval]
+            try:
+                got = await self.client.fetch(interval, None, LIVE_LIMIT)
+                out = {"candles": [{**asdict(c), "running": c.time + step > now} for c in got], "error": None}
+            except Exception as e:
+                out = {"candles": [], "error": type(e).__name__}
+            self._live[interval] = (now, out)
+            return out

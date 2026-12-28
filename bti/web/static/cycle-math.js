@@ -16,6 +16,12 @@ export function liveR(s, price, day) {
   return Math.max(-1, gain / Math.abs(s.entry - s.sl));
 }
 
+/** Whether a daily candle closed that the state (`data` of /api/cycle/state) does not have yet. */
+export function dayMissing(day, data) {
+  const last = data && data.last && data.last["1d"];
+  return !!day && last != null && day.time > last + 86400;
+}
+
 /** The warning zones in force at `now`. By the clock, not by the last bar drawn: the bars may not be loaded yet,
  *  and a weekly bar starts days before now. Same rule as the Spot page (service.moments). */
 export function activeZones(zones, now) {

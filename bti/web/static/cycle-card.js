@@ -1,13 +1,12 @@
 // Cycle page: position card, calculator, signal history and cycle details.
-import { $, fmtPrice, view } from "/static/cycle-base.js";
-import { activeZones, liveR, sizeOf, stopTouched } from "/static/cycle-math.js";
+import { $, fmtPrice, rNow, touched, view } from "/static/cycle-base.js";
+import { activeZones, sizeOf } from "/static/cycle-math.js";
 import { scheduleOverlay } from "/static/cycle-overlay.js";
 import { prefs, setSizing } from "/static/cycle-prefs.js";
 import { DAY, el, fmtDay as fmtDate, fmtNum, fmtSigned } from "/static/shell.js";
 import { tile } from "/static/ui.js";
 
 const openSignals = () => ((view.st && view.st.signals) || []).filter((s) => s.open);
-const touched = (s) => stopTouched(s, view.day);
 const zoneNames = (zones) => zones.map((z) => z.kind).join(" dan ");
 
 // ---- calculator: built once, so typing in it survives every refresh of the numbers -----------------------
@@ -73,7 +72,7 @@ function shortWin(win) {
   return win ? `${fmtDate(win.start, false)} – ${fmtDate(win.end)}` : "—";
 }
 
-const openText = (open) => open.map((s) => `${s.side.toUpperCase()} ${fmtSigned(liveR(s, view.price, view.day))}R`).join(", ");
+const openText = (open) => open.map((s) => `${s.side.toUpperCase()} ${fmtSigned(rNow(s))}R`).join(", ");
 
 /** Latest live price (null = none) and today's daily candle. Only the R text changes, unless a stop was just touched. */
 export function setPrice(price, day) {
