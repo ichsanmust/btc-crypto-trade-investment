@@ -1,6 +1,6 @@
 # Penanda di chart tertinggal saat skala harga digeser
 
-Status: Diperbaiki, belum di-deploy
+Status: Aktif di VPS sejak 2026-12-28
 
 Ditemukan 2026-12-28 saat menguji [skala harga](2026-12-28-skala-harga-sentuh.md) dengan transaksi contoh.
 
