@@ -1,6 +1,6 @@
 # Skala harga di chart tidak bisa digeser dengan jari
 
-Status: Perbaikan pertama aktif di VPS sejak 2026-12-28 tetapi belum berhasil di perangkat pemilik; perbaikan kedua di branch `fix/chart-sentuh-seperti-bot`, menunggu merge
+Status: Perbaikan pertama aktif di VPS sejak 2026-12-28 tetapi belum berhasil di perangkat pemilik; perbaikan kedua sudah di `main`, belum di-deploy
 
 Dilaporkan pemilik pada 2026-12-28 dari iPhone dan tablet.
 
