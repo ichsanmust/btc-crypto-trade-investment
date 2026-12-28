@@ -1,6 +1,6 @@
 # Skala harga di chart tidak bisa digeser dengan jari
 
-Status: Diperbaiki, belum di-deploy
+Status: Aktif di VPS sejak 2026-12-28
 
 Dilaporkan pemilik pada 2026-12-28 dari iPhone dan tablet.
 
