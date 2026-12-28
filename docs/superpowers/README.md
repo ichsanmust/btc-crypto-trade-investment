@@ -56,7 +56,7 @@ Bug fix:
 
 | Tanggal | Bug | Catatan | Status | Commit |
 |---|---|---|---|---|
-| 2026-12-28 | Skala harga di chart tidak bisa digeser dengan jari di HP dan tablet | [fixes/2026-12-28-skala-harga-sentuh.md](fixes/2026-12-28-skala-harga-sentuh.md) | Diperbaiki, belum di-deploy | `8fb45c2` |
+| 2026-12-28 | Skala harga di chart tidak bisa digeser dengan jari di HP dan tablet | [fixes/2026-12-28-skala-harga-sentuh.md](fixes/2026-12-28-skala-harga-sentuh.md) | Aktif di VPS sejak 2026-12-28 | `8fb45c2` |
 | 2026-12-28 | Alert Cycle hilang kalau Telegram gagal, dan stop baru dikabarkan setelah candle tutup | [fixes/2026-12-28-alert-cycle-terkirim.md](fixes/2026-12-28-alert-cycle-terkirim.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9`, `9674239` |
 | 2026-12-28 | Total PNL salah tanpa harga, dan harga lama tampil seperti baru | [fixes/2026-12-28-harga-dan-pnl-jujur.md](fixes/2026-12-28-harga-dan-pnl-jujur.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9`, `9674239` |
 | 2026-12-28 | Ukuran posisi di Telegram berbeda dengan di web | [fixes/2026-12-28-ukuran-posisi-sama.md](fixes/2026-12-28-ukuran-posisi-sama.md) | Aktif di VPS sejak 2026-12-28 | `9bd1795`, `a0a07e9`, `9674239` |
