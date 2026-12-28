@@ -1,6 +1,6 @@
 # Database lambat bisa menahan seluruh aplikasi, dan halaman Spot mengirim data terlalu sering
 
-Status: Diperbaiki, di `main` sejak 2026-12-28, belum aktif di VPS
+Status: Aktif di VPS sejak 2026-12-28
 
 Ditemukan saat audit 2026-12-28 ([`bug.md`](../../../bug.md), L11 dan L12).
 

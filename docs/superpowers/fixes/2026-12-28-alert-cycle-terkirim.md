@@ -1,6 +1,6 @@
 # Alert Cycle hilang kalau Telegram gagal, dan stop baru dikabarkan setelah candle tutup
 
-Status: Diperbaiki, di `main` sejak 2026-12-28, belum aktif di VPS
+Status: Aktif di VPS sejak 2026-12-28
 
 Ditemukan saat audit 2026-12-28 ([`bug.md`](../../../bug.md), L1 dan L4).
 
