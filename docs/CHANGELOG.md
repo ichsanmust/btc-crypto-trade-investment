@@ -28,7 +28,7 @@ git log --oneline -- bti/cycle/detect.py
 ## 2027-01-01
 
 ### Fitur
-- `3469b1f` Alamat Binance dan Indodax bisa diganti di Setting → Telegram dan data kalau domainnya diblokir, langsung berlaku tanpa restart. Panduan deploy dan README menyebutnya. Deploy: belum
+- `3469b1f` Alamat Binance dan Indodax bisa diganti di Setting → Telegram dan data kalau domainnya diblokir, langsung berlaku tanpa restart. Panduan deploy dan README menyebutnya. Deploy: VPS sejak 2027-01-01 12:06
 
 ## 2026-12-28
 
