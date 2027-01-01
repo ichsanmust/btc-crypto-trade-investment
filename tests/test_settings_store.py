@@ -54,3 +54,16 @@ def test_cycle_sizing_and_view_are_checked(session):
     for bad in ({"mode": "x", "layers": {}}, {"mode": "custom"}, {"mode": "custom", "layers": {"dcl": 1}}, []):
         with pytest.raises(ValueError, match="cycle_view"):
             save_settings(session, {"cycle_view": bad})
+
+
+def test_data_addresses_are_checked_and_empty_means_the_default(session):
+    assert public_settings(AppSettings())["binance_base_url"] == "https://data-api.binance.vision"
+    assert public_settings(AppSettings())["indodax_base_url"] == "https://indodax.com"
+    s = save_settings(session, {"binance_base_url": " https://api.binance.com/ ", "indodax_base_url": "https://idx.example.com"})
+    assert (s.binance_base_url, s.indodax_base_url) == ("https://api.binance.com", "https://idx.example.com")
+    for bad in ("http://api.binance.com", "api.binance.com", "https://", "https://localhost", "https://u:p@x.com", "https://x.com?a=1",
+                "https://x.com#a", "https://x .com", "https://x.com\u200b", "https://x.com:abc", "https://" + "a" * 200 + ".com", 5):
+        with pytest.raises(ValueError, match="binance_base_url"):
+            save_settings(session, {"binance_base_url": bad})
+    s = save_settings(session, {"binance_base_url": "", "indodax_base_url": " "})
+    assert (s.binance_base_url, s.indodax_base_url) == ("https://data-api.binance.vision", "https://indodax.com")

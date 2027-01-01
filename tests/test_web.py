@@ -126,6 +126,7 @@ def test_settings_roundtrip_hides_token_and_chat_id(rig):
     login(c)
     s = c.get("/api/settings").json()
     assert s == {"telegram_chat_id_set": False, "cycle_alert_telegram": False, "spot_alert_telegram": False, "cycle_sizing": None, "cycle_view": None,
+                 "binance_base_url": "https://data-api.binance.vision", "indodax_base_url": "https://indodax.com",
                  "telegram_bot_token_set": False, "telegram_bot_token_hint": ""}
     r = c.post("/api/settings", json={"telegram_bot_token": TOKEN, "telegram_chat_id": "-100123",
                                       "cycle_alert_telegram": True}, headers=ORIGIN)

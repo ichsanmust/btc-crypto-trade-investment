@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Callable
 
 import httpx
 
@@ -18,9 +19,9 @@ DAY = 86400
 
 
 class PriceFeed:
-    def __init__(self, hub, base: str = BASE, http: httpx.AsyncClient | None = None, every: int = EVERY):
+    def __init__(self, hub, base: Callable[[], str] = lambda: BASE, http: httpx.AsyncClient | None = None, every: int = EVERY):
         self.hub = hub
-        self._base = base.rstrip("/")
+        self._base = base
         self._http = http
         self.every = every
         self.price: float | None = None
@@ -40,7 +41,7 @@ class PriceFeed:
         params = {"symbol": SYMBOL, "interval": "1h", "startTime": (now - DAY - 3600) * 1000}
         if self._http is None:
             self._http = httpx.AsyncClient(timeout=10)   # kept: one connection for all polls
-        r = await self._http.get(self._base + "/api/v3/klines", params=params)
+        r = await self._http.get(self._base() + "/api/v3/klines", params=params)
         r.raise_for_status()
         rows = r.json()
         if not isinstance(rows, list) or not rows:

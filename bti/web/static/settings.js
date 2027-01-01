@@ -1,4 +1,4 @@
-// Setting: Telegram bot token + chat id, alert switches, sent alerts, Telegram test, 4-year lows, password change.
+// Setting: Telegram bot token + chat id, alert switches, data addresses, sent alerts, Telegram test, 4-year lows, password change.
 import { api, busy, connectWs, el, fmtDay as day, fmtDT, fmtNum, initShell } from "/static/shell.js";
 import { infoIcon } from "/static/info.js";
 import { askAgain, keepFocus } from "/static/ui.js";
@@ -20,6 +20,8 @@ function showFieldError(form, detail) {
   const slot = i > 0 ? errorSlot(form, detail.slice(0, i)) : null;
   if (!slot) return false;
   slot.textContent = detail.slice(i + 2);
+  const fold = slot.closest("details");
+  if (fold) fold.open = true;
   return true;
 }
 
@@ -41,6 +43,13 @@ const SWITCHES = [
     info: "Saklar untuk kiriman Telegram dari halaman Cycle. Kalau dimatikan, sinyal tetap tampil di halaman Cycle. Sinyal yang muncul selama saklar mati tidak dikirim susulan saat dinyalakan lagi." },
   { key: "spot_alert_telegram", label: "Alert Telegram halaman Spot", note: "Target jual BUY, level rencana DCA tersentuh, harga Indodax macet (info saja, dicek tiap 30 detik selama aplikasi hidup)",
     info: "Saklar untuk kiriman Telegram dari halaman Spot. Setiap target jual dan level DCA dikirim satu kali. Target atau level yang sedang tersentuh saat saklar dinyalakan langsung dikirim. Aplikasi tidak membeli atau menjual apa pun." },
+];
+
+const ADDRESSES = [
+  { key: "binance_base_url", label: "Alamat Binance", host: "data-api.binance.vision",
+    info: "Asal harga BTC di atas halaman dan candle halaman Cycle. Biarkan bawaan selama jalan. Kalau server tidak bisa membukanya, isi alamat API spot Binance lain, misalnya https://api.binance.com (di Indonesia juga sering diblokir)." },
+  { key: "indodax_base_url", label: "Alamat Indodax", host: "indodax.com",
+    info: "Asal harga dan candle BTCIDR di halaman Spot, termasuk alert target jual dan level DCA. Biarkan bawaan selama jalan. Ganti hanya kalau domainnya diblokir dan Indodax punya alamat resmi lain." },
 ];
 
 /** One saved secret as a line with its state. mode: "" (state), "edit" (input), "delete" (asks first). */
@@ -83,7 +92,12 @@ function renderSettings() {
     ...SWITCHES.flatMap((x) => [
       el("label", { class: "check", for: `s-${x.key}` }, el("input", { id: `s-${x.key}`, name: x.key, type: "checkbox", checked: view.saved[x.key] }),
         el("span", {}, x.label, el("span", { class: "check-note", text: x.note })), infoIcon(x.label, x.info)),
-      el("p", { class: "error", "data-error": x.key })]));
+      el("p", { class: "error", "data-error": x.key })]),
+    el("details", { class: "more" }, el("summary", { text: "Alamat data Binance dan Indodax" }), ...ADDRESSES.map((a) => el("div", { class: "field" },
+      labelRow(`s-${a.key}`, a.label, a.info),
+      el("input", { id: `s-${a.key}`, name: a.key, type: "url", inputmode: "url", autocomplete: "off", spellcheck: "false", value: view.saved[a.key] }),
+      el("span", { class: "hint", text: `Kosongkan untuk kembali ke ${a.host}.` }),
+      el("p", { class: "error", "data-error": a.key, role: "alert" })))));
   for (const c of CREDS) renderCred(c);
   $("settings-save").disabled = false;
 }
@@ -98,6 +112,7 @@ async function saveSettings(ev) {
     if (input && input.value.trim()) changes[c.key] = input.value.trim();
   }
   for (const x of SWITCHES) if (form.elements[x.key].checked !== view.saved[x.key]) changes[x.key] = form.elements[x.key].checked;
+  for (const a of ADDRESSES) if (form.elements[a.key].value.trim() !== view.saved[a.key]) changes[a.key] = form.elements[a.key].value.trim();
   if (!Object.keys(changes).length) {
     msg.textContent = "Tidak ada perubahan.";
     return;
@@ -106,6 +121,7 @@ async function saveSettings(ev) {
     try {
       view.saved = await api("/api/settings", { body: changes });
       for (const c of CREDS) if (c.key in changes) renderCred(c);
+      for (const a of ADDRESSES) form.elements[a.key].value = view.saved[a.key];
       msg.textContent = "Tersimpan.";
     } catch (e) {
       if (!(e.status === 422 && showFieldError(form, e.message))) msg.textContent = `Gagal menyimpan: ${e.message}`;

@@ -156,9 +156,11 @@ def get_settings(request: Request):
 def post_settings(request: Request, changes: dict):
     with request.app.state.session_factory() as s:
         try:
-            return public_settings(save_settings(s, changes))
+            saved = save_settings(s, changes)
         except ValueError as e:
             raise HTTPException(422, str(e)) from None
+    request.app.state.addresses.apply(saved)
+    return public_settings(saved)
 
 
 def _cooldown(request: Request, name: str) -> None:

@@ -1,11 +1,14 @@
 import json
 import re
 from dataclasses import dataclass, fields
+from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
 from bti.cycle.sizing import DEFAULT_SIZING
+from bti.cycle.source import BASE as BINANCE
 from bti.models import BotState, Setting
+from bti.spot.indodax import BASE as INDODAX
 
 
 @dataclass
@@ -16,10 +19,14 @@ class AppSettings:
     spot_alert_telegram: bool = False     # Telegram alerts of the Spot page: sell targets, DCA levels
     cycle_sizing: dict | None = None      # {"balance": USDT, "long": risk %, "short": risk %}; None = never set
     cycle_view: dict | None = None        # {"mode": ..., "layers": {name: bool}} of the Cycle chart; None = never set
+    binance_base_url: str = BINANCE       # replaceable when the domain is blocked; empty = back to the default
+    indodax_base_url: str = INDODAX
 
 
 SECRET_FIELDS = {"telegram_bot_token", "telegram_chat_id"}
 _BOOL_FIELDS = {"cycle_alert_telegram", "spot_alert_telegram"}
+_ADDRESSES = {"binance_base_url": BINANCE, "indodax_base_url": INDODAX}
+ADDRESS_MAX = 200
 _TOKEN_RE = re.compile(r"^\d{5,15}:[A-Za-z0-9_-]{20,64}$")
 _CHAT_RE = re.compile(r"^(-?\d{1,20}|@[A-Za-z0-9_]{5,64})$")
 
@@ -48,6 +55,18 @@ def _view(key: str, value) -> dict:
     return {"mode": value["mode"], "layers": layers}
 
 
+def _address(key: str, value: str) -> str:
+    try:
+        u = urlsplit(value)
+        ok = u.scheme == "https" and "." in (u.hostname or "") and not (u.username or u.query or u.fragment)
+        _ = u.port
+    except ValueError:
+        ok = False
+    if not ok or len(value) > ADDRESS_MAX or not re.fullmatch(r"[!-~]+", value):   # a paste can bring invisible characters
+        raise ValueError(f"{key}: harus alamat https://")
+    return value.rstrip("/")
+
+
 def _validate(key: str, value):
     if key == "cycle_sizing":
         return _sizing(key, value)
@@ -60,6 +79,8 @@ def _validate(key: str, value):
     if not isinstance(value, str):
         raise ValueError(f"{key}: harus teks")
     value = value.strip()
+    if key in _ADDRESSES:
+        return _address(key, value or _ADDRESSES[key])
     if value == "":
         return value   # empty clears the value
     if key == "telegram_bot_token" and not _TOKEN_RE.match(value):

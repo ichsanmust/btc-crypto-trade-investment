@@ -34,7 +34,7 @@ VPS yang sudah menjalankan app lain (mis. btc-ai-bot)? Pakai [`deploy-vps-existi
 2. **Bind lokal saja.** Aplikasi listen di `127.0.0.1:8002` di belakang Caddy. Jangan buka port 8002 atau 3306 ke publik. Uvicorn memakai `proxy_headers` dengan `forwarded_allow_ips=127.0.0.1`.
 3. **Rahasia hanya di `.env`** (chmod 600): `DATABASE_URL`. Token dan chat id Telegram disimpan di database lewat halaman Setting. Tidak ditulis ke log atau respons API.
 4. **`COOKIE_SECURE=true`** karena diakses lewat HTTPS.
-5. Spesifikasi minimal: 1 vCPU, 1 GB RAM, 20 GB SSD, **Python 3.11+**. Pastikan VPS bisa mengakses `data-api.binance.vision` (harga dan data Cycle).
+5. Spesifikasi minimal: 1 vCPU, 1 GB RAM, 20 GB SSD, **Python 3.11+**. Pastikan VPS bisa mengakses `data-api.binance.vision` (harga dan data Cycle) dan `indodax.com` (halaman Spot).
 
 ---
 
@@ -63,8 +63,8 @@ curl -s -o /dev/null -w "api.telegram.org: %{http_code}\n" --max-time 8 https://
   ```
 - SSH memakai port selain 22 (lihat baris `sshd` atau `systemd`; Ubuntu 24.04 membuka port SSH lewat systemd): di Tahap 1 izinkan **port itu** di `ufw`, bukan hanya `OpenSSH`.
 - User `btcti` atau folder `/opt/btc-trade-investment` sudah ada (instalasi sebelumnya).
-- `data-api.binance.vision` gagal: harga dan data Cycle tidak akan jalan; tanyakan pemilik.
-- `indodax.com` bukan 200: harga dan chart halaman Spot kosong (Indodax bisa memblokir IP datacenter); transaksi tetap tersimpan. Laporkan ke pemilik.
+- `data-api.binance.vision` gagal: harga dan data Cycle tidak akan jalan; tanyakan pemilik. Kalau diblokir, alamatnya bisa diganti di Setting → Telegram dan data → Alamat data Binance dan Indodax, langsung berlaku tanpa restart.
+- `indodax.com` bukan 200: harga dan chart halaman Spot kosong (Indodax bisa memblokir IP datacenter); transaksi tetap tersimpan. Laporkan ke pemilik. Alamatnya bisa diganti di tempat yang sama.
 - `free -h` kolom *available* < 300 MB: usulkan swap 2 GB (lihat Lampiran A).
 
 ---

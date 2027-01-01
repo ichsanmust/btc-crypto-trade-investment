@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 
 import httpx
 
@@ -26,8 +27,8 @@ def parse_binance(rows: list[list]) -> list[Candle]:
 
 
 class BinanceKlines:
-    def __init__(self, base: str = BASE, http: httpx.AsyncClient | None = None):
-        self._base = base.rstrip("/")
+    def __init__(self, base: Callable[[], str] = lambda: BASE, http: httpx.AsyncClient | None = None):
+        self._base = base
         self._http = http or httpx.AsyncClient(timeout=15)
 
     async def fetch(self, interval: str, start: int | None, limit: int = LIMIT) -> list[Candle]:
@@ -38,7 +39,7 @@ class BinanceKlines:
         last: Exception | None = None
         for attempt in range(RETRIES):
             try:
-                r = await self._http.get(self._base + "/api/v3/klines", params=params)
+                r = await self._http.get(self._base() + "/api/v3/klines", params=params)
                 r.raise_for_status()
                 rows = r.json()
                 if not isinstance(rows, list):
