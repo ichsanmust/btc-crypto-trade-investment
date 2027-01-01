@@ -62,7 +62,7 @@ def _address(key: str, value: str) -> str:
         _ = u.port
     except ValueError:
         ok = False
-    if not ok or len(value) > ADDRESS_MAX or re.search(r"\s", value):
+    if not ok or len(value) > ADDRESS_MAX or not re.fullmatch(r"[!-~]+", value):   # a paste can bring invisible characters
         raise ValueError(f"{key}: harus alamat https://")
     return value.rstrip("/")
 
