@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import httpx
@@ -32,8 +33,8 @@ class Prices:
 
 
 class Indodax:
-    def __init__(self, base: str = BASE, http: httpx.AsyncClient | None = None, clock=time.monotonic):
-        self._base = base.rstrip("/")
+    def __init__(self, base: Callable[[], str] = lambda: BASE, http: httpx.AsyncClient | None = None, clock=time.monotonic):
+        self._base = base
         self._http = http
         self._clock = clock
         self._prices: tuple[float, Prices] | None = None
@@ -52,7 +53,7 @@ class Indodax:
     async def _get(self, path: str, params: dict | None = None):
         if self._http is None:
             self._http = httpx.AsyncClient(timeout=10)   # kept: one connection for all calls
-        r = await self._http.get(self._base + path, params=params)
+        r = await self._http.get(self._base() + path, params=params)
         r.raise_for_status()
         return r.json()
 

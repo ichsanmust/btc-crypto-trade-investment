@@ -53,7 +53,7 @@ curl -s -o /dev/null -w "data-api.binance.vision: %{http_code}\n" --max-time 8 h
 - Tidak ada Python ≥ 3.11 (`python3` bawaan macOS adalah 3.9): pasang dari python.org atau `brew install python@3.12`.
 - MySQL tidak jalan atau tidak terpasang: pasang MySQL 8 (installer resmi dev.mysql.com atau `brew install mysql`). Installer resmi: **System Settings → MySQL** → *Start MySQL Server* dan centang *Start MySQL when your computer starts up*. Homebrew: `brew services start mysql`.
 - Port 8002 sudah dipakai (aplikasi lain masih jalan).
-- `data-api.binance.vision` gagal: harga topbar dan chart Cycle tidak akan terisi.
+- `data-api.binance.vision` gagal: harga topbar dan chart Cycle tidak akan terisi. Kalau diblokir, alamatnya bisa diganti di Setting → Telegram dan data → Alamat data Binance dan Indodax, langsung berlaku tanpa restart.
 
 ---
 

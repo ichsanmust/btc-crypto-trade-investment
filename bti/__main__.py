@@ -5,6 +5,7 @@ import uvicorn
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
 
+from bti.addresses import Addresses
 from bti.config import Env, get_env
 from bti.cycle.service import CycleService
 from bti.cycle.source import BinanceKlines
@@ -13,6 +14,7 @@ from bti.events import EventHub
 from bti.models import User
 from bti.notifier import Notifier, settings_creds
 from bti.price import PriceFeed
+from bti.settings_store import load_settings
 from bti.spot.alerts import SpotAlerts
 from bti.spot.indodax import Indodax
 from bti.watch import DataWatch
@@ -35,14 +37,15 @@ def build_app(env: Env) -> FastAPI:
     with sf() as s:
         for msg in startup_warnings(s):
             log.warning(msg)
+        addresses = Addresses(load_settings(s))
     hub = EventHub()
-    price = PriceFeed(hub)
+    price = PriceFeed(hub, base=addresses.binance)
     notifier = Notifier(settings_creds(sf), sf=sf)
-    cycle = CycleService(sf, BinanceKlines(), notifier=notifier)
-    market = Indodax()   # shared: the page and the alerts use one cached ticker
+    cycle = CycleService(sf, BinanceKlines(base=addresses.binance), notifier=notifier)
+    market = Indodax(base=addresses.indodax)   # shared: the page and the alerts use one cached ticker
     return create_app(sf, hub, env, price=price, cycle=cycle, spot_market=market,
                       spot_alerts=SpotAlerts(sf, market, notifier),
-                      watch=DataWatch(sf, cycle, market, notifier), notifier=notifier)
+                      watch=DataWatch(sf, cycle, market, notifier), notifier=notifier, addresses=addresses)
 
 
 def main() -> None:

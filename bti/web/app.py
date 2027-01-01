@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from fastapi.staticfiles import StaticFiles
 
+from bti.addresses import Addresses
 from bti.auth import IpLimiter, require_user
 from bti.spot.indodax import Indodax
 from bti.web import api, spot_api, ws
@@ -108,7 +109,7 @@ async def _invalid(request, exc: RequestValidationError) -> JSONResponse:
 
 
 def create_app(session_factory, hub, env, price=None, cycle=None, spot_market=None, spot_alerts=None,
-               watch=None, notifier=None) -> FastAPI:
+               watch=None, notifier=None, addresses=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         for svc in (price, cycle, spot_alerts, watch):
@@ -130,6 +131,7 @@ def create_app(session_factory, hub, env, price=None, cycle=None, spot_market=No
     app.state.price = price
     app.state.cycle = cycle
     app.state.spot_market = spot_market or Indodax()
+    app.state.addresses = addresses or Addresses()
     app.state.env = env
     app.state.login_limiter = IpLimiter()  # failed /api/login and /api/password per client IP
     app.state.diag_last = {}  # connection-test cooldowns (Setting page)

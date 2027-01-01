@@ -105,7 +105,7 @@ Jalankan juga **cek kesehatan semua app** dari [Peta aplikasi di VPS](#peta-apli
 - Port **8002** sudah dipakai proses lain → pilih port kosong lain (jangan 8001), lalu pakai port itu di `APP_PORT` (Tahap 2) dan di blok Caddy (Tahap 5).
 - `btc-ai-bot`, `caddy`, atau `mysql` tidak `active`, atau bot lama tidak menjawab: jangan lanjut; masalah bot lama bukan bagian tugas ini.
 - `/etc/caddy/Caddyfile` sudah punya blok `btc-trade-investment.<IP_VPS>.sslip.io`, atau user `btcti` / folder `/opt/btc-trade-investment` / database `btc_trade_investment` sudah ada (instalasi sebelumnya): tanyakan apakah dilanjutkan atau dibersihkan dulu.
-- `data-api.binance.vision` atau `indodax.com` bukan 200: harga, chart Cycle, atau halaman Spot tidak terisi (Indodax bisa memblokir IP datacenter). Laporkan ke pemilik.
+- `data-api.binance.vision` atau `indodax.com` bukan 200: harga, chart Cycle, atau halaman Spot tidak terisi (Indodax bisa memblokir IP datacenter). Laporkan ke pemilik. Pemasangan boleh lanjut. Kalau diblokir, alamatnya bisa diganti di Setting → Telegram dan data → Alamat data Binance dan Indodax, langsung berlaku tanpa restart.
 - `free -h` kolom *available* < 400 MB: usulkan swap (lihat Lampiran A) dan tunggu persetujuan.
 - `sudo mysql` gagal (root MySQL tidak memakai auth socket): minta pemilik menjalankan perintah Tahap 2 sendiri dengan password root MySQL.
 
